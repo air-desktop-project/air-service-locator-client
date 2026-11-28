@@ -44,11 +44,14 @@ architecture=$(dpkg --print-architecture 2>/dev/null || echo amd64)
 while [ $# -gt 0 ]; do
     case "$1" in
         --version) version="${2-}"; shift 2 ;;
-        --sortie) sortie="${2-}"; shift 2 ;;
-        --sans-construire) construire=0; shift ;;
-        --aide|-h)
+        --output) sortie="${2-}"; shift 2 ;;
+        --no-build) construire=0; shift ;;
+        --help|-h)
             sed -n '3,30p' "$0" | sed 's/^# \{0,1\}//'
             exit 0 ;;
+        # Les anciens noms, en français : refusés, en disant le nouveau.
+        --sortie|--sans-construire|--aide)
+            echo "paquet.sh : $1 a été renommé — les options sont en anglais : --output, --no-build, --help" >&2; exit 2 ;;
         *) echo "paquet.sh : option inconnue : $1" >&2; exit 2 ;;
     esac
 done

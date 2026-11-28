@@ -1198,7 +1198,7 @@ mod essais {
 
     #[test]
     fn l_aide_se_demande_avant_toute_configuration() {
-        // `asl --aide` doit répondre même quand rien n'est configuré : c'est la
+        // `asl --help` doit répondre même quand rien n'est configuré : c'est la
         // commande qu'on tape justement parce qu'on ne sait pas quoi configurer.
         assert_eq!(lire(&["--help"]).unwrap().commande, Commande::Aide);
         assert_eq!(

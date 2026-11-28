@@ -58,10 +58,10 @@ echo "check-paquet — ce qu'on installera en root chez quelqu'un d'autre"
 
 titre "1. le paquet se construit"
 commencer
-# **PAS DE `--sans-construire`.** S'en remettre à `target/release` sans le
+# **PAS DE `--no-build`.** S'en remettre à `target/release` sans le
 # rebâtir, c'est éprouver un paquet qui porte un binaire vieux de plusieurs
 # heures. `cargo` est incrémental : quand rien n'a changé, cela ne coûte rien.
-if ! ./scripts/paquet.sh --sortie "$essai" > "$essai/construction" 2>&1; then
+if ! ./scripts/paquet.sh --output "$essai" > "$essai/construction" 2>&1; then
     rate "la construction échoue :
 $(tail -20 "$essai/construction")"
     exit 1
