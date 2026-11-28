@@ -1,0 +1,30 @@
+# Les deux ensembles `ipset` du gardien, créés AVANT ufw — `guardian.md`
+# §5.1, décision 113.
+#
+# ── POURQUOI CETTE UNITÉ EXISTE ─────────────────────────────────────────────
+#
+# L'accroche que pose `asl-guardian --install-hook` nomme deux ensembles
+# (`asl-guardian-6`, `asl-guardian-4`). Un ensemble ne survit pas à un
+# redémarrage, et une règle qui nomme un ensemble absent fait échouer
+# `iptables-restore` : ufw ne chargerait plus RIEN, et la machine démarrerait
+# sans pare-feu. Cette unité les recrée, vides, avant ufw ; le gardien les
+# remplit ensuite.
+#
+# C'est `--install-hook` qui l'active (`WantedBy=ufw.service`), et `--remove`
+# qui la désactive. **Ne retirez pas le paquet sans `asl-guardian --remove`** :
+# l'accroche resterait dans ufw sans personne pour créer ses ensembles.
+
+[Unit]
+Description=asl-guardian — les ensembles ipset, avant ufw
+Documentation=https://github.com/air-desktop-project/air-service-locator-server/blob/main/docs/guardian.md
+DefaultDependencies=no
+After=local-fs.target
+Before=ufw.service network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/asl-guardian --create-sets
+
+[Install]
+WantedBy=ufw.service

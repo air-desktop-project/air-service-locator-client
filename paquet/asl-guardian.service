@@ -1,0 +1,61 @@
+# L'unité systemd SYSTÈME du gardien des ouvertures — `guardian.md`,
+# décision 113.
+#
+# ── POSÉE, PAS ACTIVÉE ──────────────────────────────────────────────────────
+#
+# Le paquet la pose sous `/usr/lib/systemd/system/`, sans lien sous `/etc` :
+# le gardien ouvre le pare-feu de la machine, et c'est à son exploitant de le
+# vouloir. Une fois, en root :
+#
+#     asl-guardian --install-hook            # l'accroche dans ufw, une fois
+#     systemctl enable --now asl-guardian
+#
+# ── ROOT, ET CAP_NET_ADMIN SEULEMENT ────────────────────────────────────────
+#
+# `ipset` exige `CAP_NET_ADMIN` ; le gardien n'a besoin de rien d'autre, et
+# l'ensemble des capacités est borné à elle seule. Le système de fichiers lui
+# est en lecture seule (`ProtectSystem=strict`) : il LIT `/etc/asl` et
+# `/proc`, il n'écrit nulle part — l'accroche dans `/etc/ufw` est posée par
+# `asl-guardian --install-hook`, lancé à la main, pas par ce service. Aucune
+# écoute réseau : ses seules familles de sockets sont netlink (celle d'`ipset`
+# et d'`ip monitor`) et Unix.
+#
+# ── LE REDÉMARRAGE ──────────────────────────────────────────────────────────
+#
+# Arrêté ou tombé, le gardien laisse les ensembles comme ils étaient : rien ne
+# se ferme. `on-failure`, sauf sur une faute de configuration (2), que relancer
+# ne corrigerait pas.
+
+[Unit]
+Description=asl-guardian — les ouvertures du pare-feu (air-service-locator)
+Documentation=https://github.com/air-desktop-project/air-service-locator-server/blob/main/docs/guardian.md
+After=network.target ufw.service asl-guardian-sets.service
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=exec
+ExecStart=/usr/sbin/asl-guardian
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=2
+SyslogIdentifier=asl-guardian
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

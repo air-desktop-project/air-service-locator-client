@@ -331,6 +331,11 @@ jobs:
       - name: check-paquet
         run: ./scripts/check-paquet.sh
 
+      # Le paquet du gardien des ouvertures, à part d'`asl` : un service
+      # système, qui dépend d'`ipset` (décision 113).
+      - name: check-paquet-guardian
+        run: ./scripts/check-paquet-guardian.sh
+
       # `check-paquet.sh` éprouve un paquet construit dans un répertoire
       # jetable ; celui-ci est le même, reconstruit sans rien recompiler, et
       # gardé. Son champ `Architecture` est relu : c'est lui que `dpkg`
