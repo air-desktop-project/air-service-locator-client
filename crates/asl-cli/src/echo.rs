@@ -429,6 +429,9 @@ enum Jugement {
     /// **Chez un annuaire local** (décision 107) : rester en IPv6, et
     /// confirmer l'adresse externe de la box avec le port redirigé.
     Confirmer { externe: Ipv4Addr, port: u16 },
+    /// **En repli aux racines** (décision 113) : l'annuaire local répond de
+    /// nouveau — fermer le bail des racines, et s'annoncer chez lui.
+    VersLocal,
 }
 
 /// **CE QUE L'ÉCHO FAIT D'UN VŒU** — une fonction, éprouvée à part.
@@ -492,6 +495,10 @@ async fn tenir_l_echo(
     // **LES RENVOIS VERS UN ANNUAIRE LOCAL MUET SE COMPTENT** (décision 111) :
     // une ALERTE au seuil, et un recul entre deux tours.
     let mut muets = crate::muet::RenvoisMuets::default();
+    // **L'ANNUAIRE LOCAL QUI S'EST TU** (décision 113) : tant qu'on le tient,
+    // l'annonce aux racines demande le repli ; et c'est lui qu'on sonde pour
+    // y revenir.
+    let mut muet_local: Option<Reglages> = None;
     loop {
         if arret.load(Ordering::Acquire) {
             println!("écho arrêté.");
@@ -546,7 +553,9 @@ async fn tenir_l_echo(
                 if !ligne.is_empty() {
                     println!("{ligne}");
                 }
-                local = None;
+                if let Some(muet) = local.take() {
+                    muet_local = Some(muet);
+                }
                 if dormir(recul, &arret).await {
                     println!("écho arrêté.");
                     return Ok(());
@@ -605,7 +614,16 @@ async fn tenir_l_echo(
                 continue;
             }
         }
-        let corps = match connexion.annoncer(&annonce).await {
+        // **EN REPLI AUX RACINES** (décision 113) : après un annuaire local
+        // muet, l'annonce aux racines le dit ; la racine tient le bail si le
+        // domaine le permet, et rend le `421` sinon.
+        let en_repli = racine && muet_local.is_some();
+        let annoncee = if en_repli {
+            connexion.annoncer_en_repli(&annonce).await
+        } else {
+            connexion.annoncer(&annonce).await
+        };
+        let corps = match annoncee {
             Ok(corps) => corps,
             Err(FauteReseau::Renvoye(corps)) if local.is_none() => {
                 let _ = connexion.fermer().await;
@@ -636,7 +654,15 @@ async fn tenir_l_echo(
         if let Ok(bail) = asl_client_tokio::cadence_du_bail(&corps) {
             connexion.maintenir(bail);
         }
-        if let Some(ligne) = muets.tenu() {
+        let retabli = muets.tenu();
+        if en_repli {
+            println!(
+                "repli aux racines : l'annuaire local ne répond pas, et le domaine permet le \
+                 repli — le bail est tenu par la racine ; on sonde l'annuaire local toutes les \
+                 {} s, et l'on y revient dès qu'il répond (décision 113).",
+                crate::muet::RETOUR.as_secs()
+            );
+        } else if let Some(ligne) = retabli {
             println!("{ligne}");
         }
         dire_le_bail(annuaire, distante, &corps);
@@ -669,6 +695,16 @@ async fn tenir_l_echo(
                 .filter(|quand| std::time::Instant::now() < *quand)
                 .map(|_| Empechement::Suspendue)
         };
+        // **LA SONDE DU RETOUR, À CÔTÉ DU BAIL** (décision 113) : sa propre
+        // tâche et sa propre socket — le bail des racines ne s'interrompt pas
+        // pendant qu'on cherche l'annuaire local.
+        let revenu = Arc::new(AtomicBool::new(false));
+        let sonde_du_retour = muet_local.clone().filter(|_| en_repli).map(|chez_lui| {
+            tokio::spawn(crate::muet::guetter_le_retour(
+                chez_lui,
+                Arc::clone(&revenu),
+            ))
+        });
         let fin = tenir(
             &mut connexion,
             identite,
@@ -680,8 +716,12 @@ async fn tenir_l_echo(
             &mut famille,
             !racine,
             empechement,
+            sonde_du_retour.as_ref().map(|_| revenu.as_ref()),
         )
         .await;
+        if let Some(tache) = sonde_du_retour {
+            tache.abort();
+        }
         repondeur.lacher_le_bail();
 
         match fin {
@@ -698,6 +738,15 @@ async fn tenir_l_echo(
             Jugement::VersIpv6(retour) => {
                 println!("bail           le bail revient en IPv6 : {retour}");
                 famille.ipv4 = None;
+                let _ = connexion.fermer().await;
+                continue;
+            }
+            Jugement::VersLocal => {
+                println!(
+                    "repli aux racines : l'annuaire local répond de nouveau — le bail des racines \
+                     est fermé, et l'on s'annonce chez lui."
+                );
+                local = muet_local.take();
                 let _ = connexion.fermer().await;
                 continue;
             }
@@ -793,10 +842,14 @@ async fn tenir(
     famille: &mut Famille,
     local: bool,
     empechement: Option<Empechement>,
+    retour: Option<&AtomicBool>,
 ) -> Jugement {
     while connexion.vivante() && !arret.load(Ordering::Acquire) {
         if connexion.entretenir(ENTRETIEN_MS).await.is_err() {
             break;
+        }
+        if retour.is_some_and(|revenu| revenu.load(Ordering::Acquire)) {
+            return Jugement::VersLocal;
         }
         if let Some(accord) = passerelle.as_mut().and_then(TacheDePasserelle::accord) {
             let a_annoncer = match juger(accord.voeu, famille.ipv4.is_some(), local, empechement) {

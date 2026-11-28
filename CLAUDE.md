@@ -656,19 +656,28 @@ PR, **non mergées** :
   (`"adresses":true`) et relue à chaque tour ; `ALERTE` au journal après dix
   ouvertures manquées de la voie entre membres, puis toutes les dix minutes ;
   `"echecs":N` dans `GET /v1/replication`. Spécifié dans `annuaires.md` §2 ter.
-- **client 0.29.0** (branche `echo-renvoi-muet`) : `asl echo` et `asl
+- **client 0.31.0** (branche `echo-renvoi-muet`) : `asl echo` et `asl
   announce` comptent les renvois vers un annuaire local muet, reculent (1 s
-  doublée, plafond 60 s) et le disent en `ALERTE` au cinquième tour.
+  doublée, plafond 60 s) et le disent en `ALERTE` au cinquième tour ; et,
+  **décision 113** (le repli aux racines, un réglage du domaine), ils
+  annoncent alors `POST /v1/annonce?fallback=roots` — la racine tient le bail
+  si le domaine le permet —, sondent l'annuaire local toutes les 30 s sans
+  lâcher le bail, et y reviennent dès qu'il répond.
 
 **Ce que speedy doit faire, après merge** : déployer 0.48.0 sur **nitrogen et
 argon d'abord** (une racine d'avant refuse le drapeau `adresses`), puis sur
 speedy et helium ; alors seulement passer leurs `federation.conf` à
 `--peer n-4EQRD1VWYQQB1Y9C3T49Z8F8Z9` (speedy) et
 `--peer n-7MSV5RPCXBZH25PQM4ZPE5X87P` (helium), et vérifier au journal
-« paire : … se joint à … ». Le `.deb` client 0.29.0 sur les machines de la
-maison. **Question ouverte pour Thierry**, notée dans `annuaires.md` : tenir
-le bail aux racines quand l'annuaire local se tait touche l'autorité par
-domaine — trois pistes (α, β, γ), rien de codé.
+« paire : … se joint à … ». Le `.deb` client 0.31.0 sur les machines de la
+maison. **Puis activer le repli** pour `air-dictator-house`
+(`d-4M7FFS0Q7WMYSYF1EZ032XDEVD`) : depuis un appareil du compte,
+`PUT /v1/domaines/d-4M7FFS0Q7WMYSYF1EZ032XDEVD/hebergeur` avec
+`{"annuaire":"n-7MSV5RPCXBZH25PQM4ZPE5X87P","roots_fallback":true}`, et
+vérifier `"roots_fallback":"allowed"` dans `GET /v1/domaines`. **Ce
+qu'oxygen doit faire côté apps** : un interrupteur « Repli aux racines » sur
+l'écran du domaine (`AnnuaireReel.confier` n'envoie que `annuaire`) — tant
+qu'il manque, re-confier le domaine depuis une app retire le réglage.
 
 ### Ce que speedy attend d'oxygen
 

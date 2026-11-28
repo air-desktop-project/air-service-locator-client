@@ -1101,10 +1101,33 @@ impl Connexion {
     /// Celles de [`Connexion::requete`], plus [`Faute::Statut`] et
     /// [`Faute::Renvoye`].
     pub async fn annoncer_encodee(&mut self, annonce: &[u8]) -> Result<Vec<u8>, Faute> {
+        self.annoncer_vers(b"/v1/annonce", annonce).await
+    }
+
+    /// Annonce ce service **en repli aux racines** (serveur 0.48.0, décision
+    /// 113) : `POST /v1/annonce?fallback=roots`. On ne l'envoie qu'à une
+    /// racine, après qu'un annuaire local vers lequel elle nous a renvoyés
+    /// s'est tu. La racine tient le bail si le domaine le permet
+    /// (`roots_fallback`) ; sinon elle rend le `421` comme toujours —
+    /// [`Faute::Renvoye`] —, et une racine d'avant la 0.48.0 aussi.
+    ///
+    /// # Errors
+    ///
+    /// Celles de [`Connexion::annoncer_encodee`].
+    pub async fn annoncer_en_repli(
+        &mut self,
+        annonce: &asl_proto::Annonce<'_>,
+    ) -> Result<Vec<u8>, Faute> {
+        self.annoncer_vers(b"/v1/annonce?fallback=roots", &encoder(annonce)?)
+            .await
+    }
+
+    /// `POST` une annonce encodée vers ce chemin.
+    async fn annoncer_vers(&mut self, chemin: &[u8], annonce: &[u8]) -> Result<Vec<u8>, Faute> {
         let reponse = self
             .requete(
                 b"POST",
-                b"/v1/annonce",
+                chemin,
                 &[(b"content-type", b"application/json")],
                 annonce,
             )

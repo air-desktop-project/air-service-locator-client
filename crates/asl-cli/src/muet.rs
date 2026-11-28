@@ -9,9 +9,10 @@
 //! endroit, sans fin et sans un mot. Seize jours sans bail, et l'application
 //! disait seulement « parti ».
 //!
-//! Ce module ne casse pas la boucle — tenir le bail aux racines touche
-//! l'autorité par domaine, et c'est une question ouverte. Il la rend
-//! **visible** et **moins serrée** :
+//! Il la rend **visible** et **moins serrée** — et, quand le domaine le
+//! permet (`roots_fallback`, décision 113), il la **casse** : l'annonce aux
+//! racines demande alors le repli, la racine tient le bail, et
+//! [`guetter_le_retour`] dit quand l'annuaire local répond de nouveau.
 //!
 //! - chaque tour manqué compte ; au [`SEUIL`], une ligne `ALERTE :` dit depuis
 //!   combien de tours et de minutes, et quoi vérifier ; puis une par
@@ -24,7 +25,11 @@
 //! **Pur** : l'instant est passé par l'appelant, et les essais le
 //! choisissent.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+use asl_client_tokio::Reglages;
 
 /// Combien de tours manqués de suite font une ALERTE.
 ///
@@ -39,6 +44,27 @@ pub(crate) const RAPPEL: Duration = Duration::from_secs(10 * 60);
 
 /// Le recul le plus long entre deux tours.
 pub(crate) const RECUL_MAX: Duration = Duration::from_secs(60);
+
+/// **Tous les combien, en repli aux racines, on sonde l'annuaire local**
+/// (décision 113) : trente secondes — un aller-retour QUIC sur une socket à
+/// part, sans toucher au bail des racines.
+pub(crate) const RETOUR: Duration = Duration::from_secs(30);
+
+/// **Guette le retour de l'annuaire local** (décision 113) : toutes les
+/// [`RETOUR`], une connexion à lui, avec la patience d'`asl announce`, sur
+/// une socket à part ; dès qu'une s'ouvre, elle est fermée, `revenu` passe à
+/// vrai, et la tâche s'arrête. C'est celui qui tient le bail des racines qui
+/// le lit, et qui s'en va.
+pub(crate) async fn guetter_le_retour(chez_lui: Reglages, revenu: Arc<AtomicBool>) {
+    loop {
+        tokio::time::sleep(RETOUR).await;
+        if let Ok(mut connexion) = crate::commandes::ouvrir(&chez_lui).await {
+            let _ = connexion.fermer().await;
+            revenu.store(true, Ordering::Release);
+            return;
+        }
+    }
+}
 
 /// Le compte des renvois vers un annuaire local muet.
 #[derive(Debug, Default)]
