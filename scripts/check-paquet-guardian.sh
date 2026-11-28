@@ -2,8 +2,10 @@
 #
 # check-paquet-guardian — ce qu'on installera en root chez quelqu'un d'autre,
 # version gardien : le paquet se construit, dépend d'`ipset`, pose exactement
-# un binaire, deux unités système désactivées et sa licence, aucun script de
-# mainteneur, et ce qu'il pose s'exécute. Calqué sur `check-paquet.sh`.
+# un binaire, deux unités système désactivées et sa licence ; les unités ne
+# tournent PAS en root (C21) ; le seul script de mainteneur est un `prerm`
+# d'une ligne `exec` vers le binaire (C22) ; et ce qu'il pose s'exécute.
+# Calqué sur `check-paquet.sh`.
 set -euo pipefail
 
 racine=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -50,16 +52,34 @@ grep -q ' \./etc/' "$essai/contenu" && rate "quelque chose sous /etc — à l'ex
 
 install -d "$essai/CONTROLE" "$essai/deballe"
 dpkg-deb --control "$paquet" "$essai/CONTROLE"
-for script in preinst postinst prerm postrm config triggers; do
-    [ -e "$essai/CONTROLE/$script" ] && rate "le paquet porte un \`$script\`"
+# C22 : aucun script, sauf le `prerm`, et lui réduit à un `exec`.
+for script in preinst postinst postrm config triggers; do
+    [ -e "$essai/CONTROLE/$script" ] && rate "le paquet porte un \`$script\` (C22)"
 done
+if [ -e "$essai/CONTROLE/prerm" ]; then
+    cmp -s paquet/prerm "$essai/CONTROLE/prerm" || rate "le prerm empaqueté diffère de paquet/prerm"
+    [ "$(wc -l < "$essai/CONTROLE/prerm")" -eq 2 ] || rate "le prerm n'a pas exactement deux lignes (C22)"
+    [ "$(sed -n 1p "$essai/CONTROLE/prerm")" = '#!/bin/sh' ] || rate "le prerm ne commence pas par #!/bin/sh"
+    sed -n 2p "$essai/CONTROLE/prerm" | grep -qE '^exec /usr/sbin/asl-guardian --remove-hook "\$@"$' \
+        || rate "la seconde ligne du prerm n'est pas un exec vers /usr/sbin/asl-guardian (C22)"
+else
+    rate "pas de prerm : retirer le paquet laisserait l'accroche dans ufw (G1)"
+fi
 dpkg-deb --extract "$paquet" "$essai/deballe"
 for unite in asl-guardian.service asl-guardian-sets.service; do
     cmp -s "paquet/$unite" "$essai/deballe/usr/lib/systemd/system/$unite" \
         || rate "l'unité $unite empaquetée diffère de paquet/$unite"
 done
-grep -qx 'CapabilityBoundingSet=CAP_NET_ADMIN' paquet/asl-guardian.service \
-    || rate "le gardien n'est pas borné à CAP_NET_ADMIN"
+# C21 : non root, la seule capacité nécessaire, et un binaire au bout.
+for unite in asl-guardian.service asl-guardian-sets.service; do
+    fichier="paquet/$unite"
+    grep -qx 'DynamicUser=yes' "$fichier" || rate "$unite ne tourne pas sous un utilisateur dynamique (C21)"
+    grep -qE '^User=(root|0)$' "$fichier" && rate "$unite tourne en root (C21)"
+    grep -qx 'AmbientCapabilities=CAP_NET_ADMIN' "$fichier" || rate "$unite ne reçoit pas CAP_NET_ADMIN seule (C21)"
+    grep -qx 'CapabilityBoundingSet=CAP_NET_ADMIN' "$fichier" || rate "$unite n'est pas bornée à CAP_NET_ADMIN (C21)"
+    grep -E '^Exec' "$fichier" | grep -qvE '^Exec[A-Za-z]*=/usr/sbin/asl-guardian( |$)' \
+        && rate "$unite lance autre chose que /usr/sbin/asl-guardian (C22)"
+done
 
 "$essai/deballe/usr/sbin/asl-guardian" --version > "$essai/version" 2>&1 \
     || rate "\`asl-guardian --version\` échoue"
@@ -72,5 +92,5 @@ if [ "$fautes" -ne 0 ]; then
     printf '\nÉCHEC : %s contrôle(s) du paquet du gardien n'"'"'ont pas passé.\n' "$fautes" >&2
     exit 1
 fi
-printf '\nOK : asl-guardian_%s_%s.deb — un binaire, deux unités désactivées, ipset,\n' "$version" "$machine"
-printf '     aucun script de mainteneur.\n'
+printf '\nOK : asl-guardian_%s_%s.deb — un binaire, deux unités désactivées et non root,\n' "$version" "$machine"
+printf '     ipset, un prerm réduit à un exec.\n'

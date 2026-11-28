@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/sbin/asl-guardian --remove-hook "$@"

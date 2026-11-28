@@ -10,15 +10,26 @@
 #     asl-guardian --install-hook            # l'accroche dans ufw, une fois
 #     systemctl enable --now asl-guardian
 #
-# ── ROOT, ET CAP_NET_ADMIN SEULEMENT ────────────────────────────────────────
+# ── NON ROOT : UN UTILISATEUR DYNAMIQUE ET CAP_NET_ADMIN (C21) ──────────────
 #
-# `ipset` exige `CAP_NET_ADMIN` ; le gardien n'a besoin de rien d'autre, et
-# l'ensemble des capacités est borné à elle seule. Le système de fichiers lui
-# est en lecture seule (`ProtectSystem=strict`) : il LIT `/etc/asl` et
-# `/proc`, il n'écrit nulle part — l'accroche dans `/etc/ufw` est posée par
-# `asl-guardian --install-hook`, lancé à la main, pas par ce service. Aucune
-# écoute réseau : ses seules familles de sockets sont netlink (celle d'`ipset`
-# et d'`ip monitor`) et Unix.
+# Ce service est un service système, et C21 exige qu'il le justifie : il tient
+# le pare-feu de la machine pour toute la machine, et `ipset` demande
+# `CAP_NET_ADMIN` — une capacité que seul systemd peut céder, ce qu'aucune
+# unité utilisateur ne sait faire.
+#
+# Il ne tourne PAS en root. `DynamicUser=yes` lui alloue un uid jetable à
+# chaque démarrage — aucun compte à créer, donc aucun `postinst` — et
+# `AmbientCapabilities=CAP_NET_ADMIN` lui donne la seule capacité dont il a
+# besoin, que `CapabilityBoundingSet=` borne à elle seule : même un programme
+# qu'il lancerait ne pourrait en acquérir une autre. Vérifié sur speedy : sous
+# cet uid, `ipset restore` réussit avec la capacité, et le noyau refuse sans
+# elle (« Operation not permitted »).
+#
+# Il LIT `/etc/asl` (fichiers de root) et `/proc` ; il n'écrit nulle part. Il
+# ne lit pas `/etc/ufw` (`0640 root`), et le dit au démarrage : l'accroche est
+# posée par `asl-guardian --install-hook`, lancé à la main, en root, une fois.
+# Aucune écoute réseau : ses seules familles de sockets sont netlink (celle
+# d'`ipset`) et Unix.
 #
 # ── LE REDÉMARRAGE ──────────────────────────────────────────────────────────
 #
@@ -40,6 +51,8 @@ Restart=on-failure
 RestartSec=10
 RestartPreventExitStatus=2
 SyslogIdentifier=asl-guardian
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_ADMIN
 CapabilityBoundingSet=CAP_NET_ADMIN
 NoNewPrivileges=yes
 ProtectSystem=strict

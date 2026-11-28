@@ -4,9 +4,11 @@
 # (`guardian.md` du dépôt serveur, décision 113).
 #
 # **UN PAQUET À PART D'`asl`, ET C'EST VOULU.** `asl` est un outil
-# d'utilisateur qui ne pose rien qui tourne en root (`scripts/paquet.sh`) ; le
-# gardien EST un service système, avec `CAP_NET_ADMIN`. Qui installe `asl`
-# n'installe pas un démon privilégié sans le savoir.
+# d'utilisateur (`scripts/paquet.sh`) ; le gardien EST un service système,
+# justifié par C21 : il tient le pare-feu de toute la machine, avec
+# `CAP_NET_ADMIN`. Il ne tourne pas en root — un utilisateur dynamique et
+# cette seule capacité. Qui installe `asl` n'installe pas un service système
+# sans le savoir.
 #
 # Ce que le paquet pose, et rien d'autre :
 #
@@ -17,9 +19,12 @@
 #         asl-guardian --install-hook && systemctl enable --now asl-guardian
 #   — sa licence.
 #
-# **AUCUN SCRIPT DE MAINTENEUR**, comme `asl` : poser l'accroche dans ufw est
-# un geste de l'exploitant (`--install-hook`), et la retirer aussi
-# (`--remove`). Le paquet dépend d'`ipset`, que le gardien appelle.
+# **UN SEUL SCRIPT DE MAINTENEUR, ET IL NE FAIT RIEN LUI-MÊME** (C22) : le
+# `prerm`, une ligne `exec /usr/sbin/asl-guardian --remove-hook "$@"`. Retirer
+# le paquet sans retirer l'accroche laisserait ufw sans ensembles au
+# démarrage suivant (G1, décision 112) ; c'est le BINAIRE qui décide — une
+# mise à jour garde tout, un retrait défait tout. Poser l'accroche reste un
+# geste de l'exploitant (`--install-hook`). Le paquet dépend d'`ipset`.
 #
 # Usage :
 #   paquet-guardian.sh [--output <dossier>] [--no-build] [--version <v>]
@@ -126,10 +131,13 @@ Description: tenir le pare-feu ouvert a ce dont air-service-locator a besoin
  .
  Les unites asl-guardian et asl-guardian-sets sont posees desactivees :
  "asl-guardian --install-hook" pose l'accroche dans ufw, une fois, et
- "systemctl enable --now asl-guardian" lance le gardien. "asl-guardian
- --remove" defait tout, a faire avant de retirer le paquet.
+ "systemctl enable --now asl-guardian" lance le gardien, sous un utilisateur
+ dynamique avec CAP_NET_ADMIN seulement. Retirer le paquet defait tout ; une
+ mise a jour garde l'accroche et les ensembles.
 CONTROL
-dit "control — et aucun script de mainteneur"
+# **LE `prerm` EST CELUI DU DÉPÔT, TEL QUEL** : deux lignes, un `exec`.
+install -m 0755 paquet/prerm "$arbre/DEBIAN/prerm"
+dit "control, et prerm : exec /usr/sbin/asl-guardian --remove-hook"
 
 titre "assemblage"
 chmod 0755 "$arbre"

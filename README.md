@@ -172,6 +172,26 @@ chez l'utilisateur (`$XDG_CONFIG_HOME/asl`, sinon `~/.config/asl`, ou
 `--state`) : ni l'installation ni le retrait du paquet n'y touchent — `apt
 purge asl` ne révoque rien et n'efface aucune clé.
 
+**Le gardien des ouvertures est un paquet à part, `asl-guardian`**
+(`scripts/paquet-guardian.sh`, décision 112, `guardian.md` du dépôt serveur) :
+il tient le pare-feu de la machine ouvert à ce qui est déclaré dans
+`/etc/asl/openings.d`, en portée (`anywhere`, `local-network`) et jamais en
+adresse, et suit le préfixe du moment. C'est un **service système, et il le
+justifie** (C21) : il agit pour toute la machine, avec `CAP_NET_ADMIN`. **Il ne
+tourne pas en root** : `DynamicUser=yes`, `AmbientCapabilities=CAP_NET_ADMIN`
+et rien d'autre. Seul `asl-guardian --install-hook`, qui pose une fois
+l'accroche dans les fichiers d'ufw, se lance en root. **Son seul script de
+mainteneur est un `prerm` d'une ligne, `exec /usr/sbin/asl-guardian
+--remove-hook "$@"`** (C22) : c'est le binaire qui décide, et
+`check-paquet-guardian.sh` vérifie que le script n'est que cela.
+
+```sh
+sudo apt install ./asl-guardian_<version>_<architecture>.deb
+sudo asl-guardian --install-hook          # une fois : l'accroche dans ufw
+sudo systemctl enable --now asl-guardian
+asl-guardian --show                       # ce qui serait ouvert, sans rien toucher
+```
+
 **Sur macOS, l'identité de l'application passe d'abord** (0.22.1, décision 93,
 E11 révisé). Un Mac est enrôlé par l'application Service Locator, et son agent
 `asl-echo` lit la même identité : toutes deux sont en bac à sable, et

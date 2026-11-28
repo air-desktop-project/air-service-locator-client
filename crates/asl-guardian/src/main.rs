@@ -61,14 +61,21 @@ USAGE
     asl-guardian --remove             Undo everything: stop and disable both
                                       units, remove the rules, reload ufw,
                                       destroy the sets.
+    asl-guardian --remove-hook [ACTION]
+                                      What the package's prerm runs (a single
+                                      `exec`): with dpkg's ACTION `upgrade` or
+                                      `failed-upgrade`, keep everything; else
+                                      undo everything, as --remove.
+
+The service runs as a dynamic user with CAP_NET_ADMIN only; --install-hook,
+--remove and --remove-hook are run as root, by the operator or by dpkg.
 
 OPTIONS
     --openings <dir>      the declared openings (default: /etc/asl/openings.d)
     --interface <name>    a local-network interface; repeatable (default: the
                           interfaces that carry a default route)
     --grace <seconds>     how long a vanished prefix stays open (default: 3600)
-    --interval <seconds>  how often the network is re-read (default: 10; a
-                          change seen by `ip monitor` wakes it sooner)
+    --interval <seconds>  how often the network is re-read (default: 5)
     --version             print the version, then exit
     --help                this
 
@@ -92,6 +99,8 @@ enum Geste {
     CreerLesEnsembles,
     PoserLAccroche,
     ToutRetirer,
+    /// `--remove-hook`, et l'action que dpkg passe au `prerm`.
+    RetirerPourDpkg(Option<String>),
     Version,
     Aide,
 }
@@ -111,7 +120,7 @@ fn lire(arguments: &[String]) -> Result<Reglages, String> {
         ouvertures: PathBuf::from("/etc/asl/openings.d"),
         interfaces: BTreeSet::new(),
         grace: Duration::from_secs(3600),
-        intervalle: Duration::from_secs(10),
+        intervalle: Duration::from_secs(5),
     };
     let mut gestes = Vec::new();
     let mut suite = arguments.iter();
@@ -135,6 +144,14 @@ fn lire(arguments: &[String]) -> Result<Reglages, String> {
             "--create-sets" => gestes.push(Geste::CreerLesEnsembles),
             "--install-hook" => gestes.push(Geste::PoserLAccroche),
             "--remove" => gestes.push(Geste::ToutRetirer),
+            // **TOUT CE QUI SUIT EST À DPKG** : `prerm upgrade 0.30.1`,
+            // `prerm remove`, `prerm deconfigure in-favour …`. Rien n'y est
+            // lu comme une option ; seule l'action, le premier mot, compte.
+            "--remove-hook" => {
+                let action = suite.next().cloned();
+                suite.by_ref().for_each(drop);
+                gestes.push(Geste::RetirerPourDpkg(action));
+            }
             "--version" => gestes.push(Geste::Version),
             "--help" | "-h" => gestes.push(Geste::Aide),
             "--openings" => reglages.ouvertures = PathBuf::from(valeur()?),
@@ -152,7 +169,7 @@ fn lire(arguments: &[String]) -> Result<Reglages, String> {
         reglages.geste = Geste::Version;
     } else if gestes.len() > 1 {
         return Err(
-            "un seul geste à la fois : --show, --create-sets, --install-hook ou --remove"
+            "un seul geste à la fois : --show, --create-sets, --install-hook, --remove ou --remove-hook"
                 .to_owned(),
         );
     } else if let Some(geste) = gestes.pop() {
@@ -194,11 +211,22 @@ fn executer(_reglages: &Reglages) -> ExitCode {
 
 #[cfg(target_os = "linux")]
 fn executer(reglages: &Reglages) -> ExitCode {
+    // **ROOT POUR LES GESTES DE L'EXPLOITANT, UNE CAPACITÉ POUR LE SERVICE**
+    // (C21). Poser ou retirer l'accroche écrit deux fichiers d'ufw qui sont à
+    // root ; tenir les ensembles ne demande que `CAP_NET_ADMIN`, et le
+    // service la reçoit seule, sous un utilisateur dynamique.
     let exiger_root = || {
         if systeme::root() {
             Ok(())
         } else {
             Err("ce geste se fait en root (sudo asl-guardian …)".to_owned())
+        }
+    };
+    let exiger_net_admin = || {
+        if systeme::net_admin() {
+            Ok(())
+        } else {
+            Err("CAP_NET_ADMIN manque : lancez le service (systemctl start asl-guardian), qui la reçoit seule".to_owned())
         }
     };
     let issue = match reglages.geste {
@@ -207,7 +235,7 @@ fn executer(reglages: &Reglages) -> ExitCode {
             Ok(())
         }
         Geste::CreerLesEnsembles => {
-            exiger_root().and_then(|()| systeme::ipset(&ensembles::script_de_creation()))
+            exiger_net_admin().and_then(|()| systeme::ipset(&ensembles::script_de_creation()))
         }
         Geste::PoserLAccroche => exiger_root()
             .and_then(|()| systeme::poser_l_accroche())
@@ -215,7 +243,10 @@ fn executer(reglages: &Reglages) -> ExitCode {
         Geste::ToutRetirer => exiger_root()
             .and_then(|()| systeme::tout_retirer())
             .map(|dits| dits.iter().for_each(|dit| println!("{dit}"))),
-        Geste::Tourner => exiger_root().map(|()| tourner(reglages)),
+        Geste::RetirerPourDpkg(ref action) => {
+            exiger_root().and_then(|()| retirer_pour_dpkg(action.as_deref()))
+        }
+        Geste::Tourner => exiger_net_admin().map(|()| tourner(reglages)),
         Geste::Version | Geste::Aide => Ok(()),
     };
     match issue {
@@ -227,12 +258,32 @@ fn executer(reglages: &Reglages) -> ExitCode {
     }
 }
 
+/// **`--remove-hook`**, lancé par le `prerm` du paquet, qui n'est qu'un
+/// `exec` vers ce binaire (C22) : toute la décision est ici.
+///
+/// Une mise à jour (`upgrade`, `failed-upgrade`) garde tout — la nouvelle
+/// version reprend l'accroche et les ensembles tels quels. Un retrait
+/// (`remove`, `deconfigure`, ou rien) défait tout, comme `--remove` : sans
+/// quoi l'accroche resterait dans ufw sans unité pour créer ses ensembles,
+/// et ufw ne chargerait plus rien au démarrage suivant (G1, décision 112).
+#[cfg(target_os = "linux")]
+fn retirer_pour_dpkg(action: Option<&str>) -> Result<(), String> {
+    if matches!(action, Some("upgrade" | "failed-upgrade")) {
+        println!("asl-guardian : mise à jour du paquet — accroche et ensembles gardés");
+        return Ok(());
+    }
+    systeme::tout_retirer().map(|dits| dits.iter().for_each(|dit| println!("{dit}")))
+}
+
 /// `--show` : ce que le gardien ouvrirait maintenant, sans rien toucher.
 #[cfg(target_os = "linux")]
 fn montrer(reglages: &Reglages) {
     let (ouvertures, dits) = systeme::lire_ouvertures(&reglages.ouvertures);
     for dit in &dits {
         println!("ouvertures     {dit}");
+    }
+    for accroche in systeme::accroches() {
+        println!("accroche       {accroche}");
     }
     let vu = systeme::lire_vu();
     println!(
@@ -273,7 +324,6 @@ fn montrer(reglages: &Reglages) {
 /// redémarrage ou une panne du gardien ne ferme rien. Seul `--remove` vide.
 #[cfg(target_os = "linux")]
 fn tourner(reglages: &Reglages) {
-    use std::sync::mpsc;
     use std::time::Instant;
 
     println!(
@@ -281,18 +331,14 @@ fn tourner(reglages: &Reglages) {
         env!("CARGO_PKG_VERSION"),
         reglages.ouvertures.display()
     );
-    let accroches = systeme::accroches();
-    if accroches.is_empty() {
+    if systeme::root() {
         println!(
-            "accroche       aucune posée : les ensembles se tiennent, mais ufw ne les lit pas (asl-guardian --install-hook)"
+            "privilèges     ce service tourne en root : il n'en a pas besoin (CAP_NET_ADMIN suffit, C21)"
         );
-    } else {
-        for fichier in accroches {
-            println!("accroche       {fichier}");
-        }
     }
-    let (reveil, attente) = mpsc::channel();
-    systeme::ecouter_le_reseau(reveil);
+    for accroche in systeme::accroches() {
+        println!("accroche       {accroche}");
+    }
     let mut memoire = reseau::Memoire::nouvelle(reglages.grace);
     let mut applique: Option<BTreeSet<ensembles::Entree>> = None;
     let mut local_avant: BTreeSet<reseau::Reseau> = BTreeSet::new();
@@ -352,12 +398,7 @@ fn tourner(reglages: &Reglages) {
             }
         }
         tours = tours.wrapping_add(1);
-        // Un événement réveille plus tôt ; on laisse passer la seconde qui
-        // suit — une adresse en amène souvent plusieurs — avant de relire.
-        if attente.recv_timeout(reglages.intervalle).is_ok() {
-            std::thread::sleep(Duration::from_secs(1));
-            while attente.try_recv().is_ok() {}
-        }
+        std::thread::sleep(reglages.intervalle);
     }
 }
 
@@ -380,7 +421,7 @@ mod essais {
         assert_eq!(lus.geste, Geste::Tourner);
         assert_eq!(lus.ouvertures, PathBuf::from("/etc/asl/openings.d"));
         assert_eq!(lus.grace, Duration::from_secs(3600));
-        assert_eq!(lus.intervalle, Duration::from_secs(10));
+        assert_eq!(lus.intervalle, Duration::from_secs(5));
     }
 
     #[test]
@@ -404,6 +445,20 @@ mod essais {
         assert_eq!(lus.grace, Duration::from_secs(60));
         assert_eq!(lus.intervalle, Duration::from_secs(5));
         assert_eq!(avec(&["--remove"]).expect("lus").geste, Geste::ToutRetirer);
+        assert_eq!(
+            avec(&["--remove-hook", "upgrade", "0.30.1"])
+                .expect("lus")
+                .geste,
+            Geste::RetirerPourDpkg(Some("upgrade".to_owned()))
+        );
+        assert_eq!(
+            avec(&["--remove-hook", "remove"]).expect("lus").geste,
+            Geste::RetirerPourDpkg(Some("remove".to_owned()))
+        );
+        assert_eq!(
+            avec(&["--remove-hook"]).expect("lus").geste,
+            Geste::RetirerPourDpkg(None)
+        );
         assert_eq!(
             avec(&["--install-hook"]).expect("lus").geste,
             Geste::PoserLAccroche
@@ -434,6 +489,7 @@ mod essais {
             "--create-sets",
             "--install-hook",
             "--remove",
+            "--remove-hook",
             "--openings",
             "--interface",
             "--grace",

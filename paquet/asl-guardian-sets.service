@@ -10,9 +10,14 @@
 # sans pare-feu. Cette unité les recrée, vides, avant ufw ; le gardien les
 # remplit ensuite.
 #
+# **Non root, comme le gardien (C21)** : un utilisateur dynamique et
+# `CAP_NET_ADMIN`, rien d'autre — créer deux ensembles n'en demande pas plus.
+#
 # C'est `--install-hook` qui l'active (`WantedBy=ufw.service`), et `--remove`
-# qui la désactive. **Ne retirez pas le paquet sans `asl-guardian --remove`** :
-# l'accroche resterait dans ufw sans personne pour créer ses ensembles.
+# qui la désactive. **Un retrait du paquet défait tout**, accroche comprise :
+# sans quoi elle resterait dans ufw sans personne pour créer ses ensembles. Le
+# `prerm` du paquet n'est qu'un `exec /usr/sbin/asl-guardian --remove-hook`
+# (C22), et c'est le binaire qui décide : une mise à jour garde tout.
 
 [Unit]
 Description=asl-guardian — les ensembles ipset, avant ufw
@@ -25,6 +30,11 @@ Before=ufw.service network-pre.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/asl-guardian --create-sets
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
 
 [Install]
 WantedBy=ufw.service
