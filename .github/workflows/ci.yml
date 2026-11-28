@@ -337,7 +337,7 @@ jobs:
       # confrontera à la machine qui l'installe.
       - name: le paquet à publier
         run: |
-          ./scripts/paquet.sh --sortie dist
+          ./scripts/paquet.sh --output dist
           dpkg-deb --field dist/asl_*_${{ matrix.architecture }}.deb Architecture \
             | grep -qx '${{ matrix.architecture }}'
           target/release/asl --version

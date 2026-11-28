@@ -429,7 +429,7 @@ async fn conduire(invocation: &Invocation) -> Sortie {
     let dossier = etat.dossier.clone();
 
     match &invocation.commande {
-        // Déjà traitée avant l'ordonnanceur : `asl --aide` doit répondre même
+        // Déjà traitée avant l'ordonnanceur : `asl --help` doit répondre même
         // quand rien ne se monte.
         Commande::Aide | Commande::Version => Ok(()),
         Commande::Diagnostic => commandes::diagnostic(invocation, &etat).await,

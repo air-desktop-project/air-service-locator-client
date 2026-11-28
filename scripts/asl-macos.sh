@@ -36,7 +36,7 @@
 # La CI la lance sur un runner macOS (`.github/workflows/asl-macos.yml`).
 #
 #   asl-macos.sh                       construit, vérifie, archive
-#   asl-macos.sh --sortie <dossier>    l'archive ailleurs que dans distribution/
+#   asl-macos.sh --output <dossier>    l'archive ailleurs que dans distribution/
 
 set -euo pipefail
 
@@ -46,10 +46,13 @@ cd "$depot"
 sortie="distribution"
 while [ $# -gt 0 ]; do
     case "$1" in
-        --sortie) sortie="${2-}"; shift 2 ;;
-        --aide|-h)
+        --output) sortie="${2-}"; shift 2 ;;
+        --help|-h)
             sed -n '3,38p' "$0" | sed 's/^# \{0,1\}//'
             exit 0 ;;
+        # Les anciens noms, en français : refusés, en disant le nouveau.
+        --sortie|--aide)
+            echo "asl-macos.sh : $1 a été renommé — les options sont en anglais : --output, --help" >&2; exit 2 ;;
         *) echo "asl-macos.sh : option inconnue : $1" >&2; exit 2 ;;
     esac
 done
