@@ -58,7 +58,7 @@ impl ams_h3::Service for Echo {
 /// avec lui est que le client s'authentifie AVANT d'annoncer, et qu'il refait
 /// les deux à chaque reconnexion. Un annuaire qui refuserait ne prouverait que
 /// la moitié de cela.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, Copy)]
 pub struct FauxAnnuaire;
 
 impl ams_h3::Service for FauxAnnuaire {
@@ -446,7 +446,7 @@ pub async fn adresse_morte() -> SocketAddr {
 pub const CADENCE_DU_BANC: u16 = 7;
 
 /// Ce que le banc répond à une annonce, encodé comme sur le fil.
-fn reponse_d_annonce() -> Vec<u8> {
+pub fn reponse_d_annonce() -> Vec<u8> {
     let service = asl_id::Identifiant::depuis_entropie(asl_id::Genre::Service, [0x2B; 16]);
     let bail = asl_proto::Bail::nouveau(CADENCE_DU_BANC, CADENCE_DU_BANC * 3).expect("un bail");
     let vu_depuis = asl_proto::VuDepuis {

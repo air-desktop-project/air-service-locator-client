@@ -698,13 +698,10 @@ async fn tenir_l_echo(
         // **LA SONDE DU RETOUR, À CÔTÉ DU BAIL** (décision 113) : sa propre
         // tâche et sa propre socket — le bail des racines ne s'interrompt pas
         // pendant qu'on cherche l'annuaire local.
-        let revenu = Arc::new(AtomicBool::new(false));
-        let sonde_du_retour = muet_local.clone().filter(|_| en_repli).map(|chez_lui| {
-            tokio::spawn(crate::muet::guetter_le_retour(
-                chez_lui,
-                Arc::clone(&revenu),
-            ))
-        });
+        let sonde_du_retour = muet_local
+            .as_ref()
+            .filter(|_| en_repli)
+            .map(crate::muet::sonder_le_retour);
         let fin = tenir(
             &mut connexion,
             identite,
@@ -716,12 +713,10 @@ async fn tenir_l_echo(
             &mut famille,
             !racine,
             empechement,
-            sonde_du_retour.as_ref().map(|_| revenu.as_ref()),
+            sonde_du_retour.as_ref(),
         )
         .await;
-        if let Some(tache) = sonde_du_retour {
-            tache.abort();
-        }
+        drop(sonde_du_retour);
         repondeur.lacher_le_bail();
 
         match fin {
@@ -842,13 +837,13 @@ async fn tenir(
     famille: &mut Famille,
     local: bool,
     empechement: Option<Empechement>,
-    retour: Option<&AtomicBool>,
+    retour: Option<&asl_client_tokio::SondeDuRetour>,
 ) -> Jugement {
     while connexion.vivante() && !arret.load(Ordering::Acquire) {
         if connexion.entretenir(ENTRETIEN_MS).await.is_err() {
             break;
         }
-        if retour.is_some_and(|revenu| revenu.load(Ordering::Acquire)) {
+        if retour.is_some_and(asl_client_tokio::SondeDuRetour::revenu) {
             return Jugement::VersLocal;
         }
         if let Some(accord) = passerelle.as_mut().and_then(TacheDePasserelle::accord) {

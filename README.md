@@ -133,6 +133,25 @@ quelle suite d'événements :
 vient de tomber réessaient à la même seconde et le remettent à terre à l'instant
 où il se relève.
 
+### Le repli aux racines, quand l'annuaire local se tait
+
+Une machine dont le domaine est confié à un annuaire local est renvoyée vers
+lui par chaque racine (`421`). **S'il se tait** — une box qui change de
+préfixe, une machine éteinte —, la bibliothèque ne tourne plus en rond : elle
+annonce aux racines **en repli** (`POST /v1/annonce?fallback=roots`, serveur
+0.52.0, décision 113). Ce n'est pas elle qui décide : la racine tient le bail
+si le propriétaire du domaine l'a permis (`roots_fallback`), et rend le `421`
+sinon — on garde alors le comportement d'avant. En repli, une sonde à part
+essaie l'annuaire local toutes les trente secondes, sans lâcher le bail des
+racines, et l'annonce y retourne dès qu'il répond.
+
+**Un daemon tiers n'a rien à écrire** : `Attache` le fait seule, comme `asl
+echo` et `asl announce` — la même sonde (`SondeDuRetour`), la même cadence
+(`RETOUR_MS`). `Etat::en_repli` dit que la racine tient le bail ;
+`Etat::replis` compte les fois où elle l'a accepté. `scripts/check-repli.sh`
+l'éprouve contre une vraie racine et un vrai annuaire local, à la révision
+serveur épinglée.
+
 ## Installer asl sur Linux
 
 **Par un paquet Debian, pas par une copie de binaire** : `dpkg` sait alors ce
@@ -678,6 +697,7 @@ pouvoir la tirer d'un registre, pas d'un dépôt git dont il ne sait rien.
 scripts/check-tout.sh     # sept barrières, le fuzz, la couverture et les essais
 scripts/check-dco.sh      # après avoir committé
 scripts/check-version.sh  # après avoir committé : la version a changé, et tout la suit
+scripts/check-repli.sh    # le repli aux racines contre le vrai serveur (réseau requis)
 ```
 
 **Chaque PR change la version** (`CLAUDE.md`), et `check-version` la tient : une

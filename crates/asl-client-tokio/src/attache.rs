@@ -17,6 +17,18 @@
 //! décidé par [`asl_client::Tournee`], sans une entrée-sortie, et éprouvé sur
 //! des listes littérales. Ce fichier-ci ne fait qu'obéir — il ouvre, il attend,
 //! il recommence.
+//!
+//! # LE REPLI AUX RACINES (DÉCISION 113)
+//!
+//! Un tour entier de l'annuaire local sans une connexion ouverte le fait tenir
+//! pour **muet** : l'annonce aux racines demande alors le repli
+//! ([`Connexion::annoncer_encodee_en_repli`]). Acceptée, l'attache tient le
+//! bail chez la racine ([`Etat::en_repli`]) et une [`SondeDuRetour`] essaie
+//! l'annuaire local à côté ; dès qu'il répond, le bail des racines est fermé
+//! et l'on va chez lui, comme après un renvoi. Refusée (`421`), c'est un
+//! renvoi comme un autre : rien ne change de ce qui se faisait avant. **Un
+//! annuaire local qui répond, même pour refuser, n'est pas muet** — le repli
+//! casse le silence, pas un refus.
 
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use core::time::Duration;
@@ -29,7 +41,7 @@ use asl_client::{Identite, Reprise, Tournee};
 use asl_id::Identifiant;
 use tokio::net::UdpSocket;
 
-use crate::{Confiance, Connexion, Faute};
+use crate::{Confiance, Connexion, Faute, SondeDuRetour};
 
 /// Combien de temps la boucle d'entretien dort entre deux réveils.
 ///
@@ -69,6 +81,9 @@ pub struct Reglages {
     /// Les mêmes adresses, à plat : c'est ce que la tournée parcourt.
     adresses: Vec<SocketAddr>,
     reprise: Reprise,
+    /// Tous les combien, en repli aux racines, on essaie l'annuaire local
+    /// (décision 113) — [`crate::RETOUR_MS`] sauf réglage.
+    retour: Duration,
 }
 
 impl Reglages {
@@ -97,7 +112,22 @@ impl Reglages {
             annuaires,
             adresses,
             reprise,
+            retour: Duration::from_millis(crate::RETOUR_MS),
         })
+    }
+
+    /// Change la cadence à laquelle une [`Attache`] en repli aux racines
+    /// essaie l'annuaire local (décision 113) — [`crate::RETOUR_MS`] par
+    /// défaut.
+    ///
+    /// **Un porteur n'a ordinairement aucune raison d'y toucher** : trente
+    /// secondes, c'est ce que fait `asl echo`. Le réglage existe pour les
+    /// essais, et pour un porteur qui sait que son annuaire local revient
+    /// vite.
+    #[must_use]
+    pub const fn avec_retour(mut self, cadence: Duration) -> Self {
+        self.retour = cadence;
+        self
     }
 
     /// Les annuaires, dans l'ordre où ils ont été écrits.
@@ -385,6 +415,19 @@ pub struct Etat {
     /// qu'on est renvoyé vers un annuaire local qui ne répond pas :
     /// [`Attache::annuaire_local`] dit lequel.
     pub renvois: u64,
+    /// **La racine tient le bail, en repli** (décision 113) : l'annuaire local
+    /// vers lequel elle renvoie s'est tu, et le domaine permet le repli.
+    ///
+    /// Vrai en même temps qu'[`Etat::attachee`] : l'annonce tient, mais pas là
+    /// où le domaine la veut. L'attache y reviendra dès que l'annuaire local
+    /// répond ; c'est l'état qu'un `/health` doit montrer, pas cacher.
+    pub en_repli: bool,
+    /// Combien de fois une racine a accepté de tenir le bail en repli.
+    ///
+    /// **ZÉRO quand le domaine ne le permet pas** : la racine rend alors le
+    /// `421`, et l'on garde le comportement d'avant — [`Etat::renvois`] monte,
+    /// [`Etat::attachee`] reste faux.
+    pub replis: u64,
 }
 
 /// Ce que la tâche et son propriétaire se disent.
@@ -410,6 +453,8 @@ struct Partage {
     /// pendant une attente réseau.
     poussee: Mutex<Option<Vec<u8>>>,
     renvois: AtomicU64,
+    en_repli: AtomicBool,
+    replis: AtomicU64,
     /// L'annuaire local vers lequel le dernier renvoi a dirigé l'attache.
     annuaire_local: Mutex<Option<String>>,
 }
@@ -495,6 +540,8 @@ impl Attache {
             abandonnee: self.partage.abandonnee.load(Ordering::Acquire),
             poussees: self.partage.poussees.load(Ordering::Relaxed),
             renvois: self.partage.renvois.load(Ordering::Relaxed),
+            en_repli: self.partage.en_repli.load(Ordering::Acquire),
+            replis: self.partage.replis.load(Ordering::Relaxed),
         }
     }
 
@@ -574,16 +621,35 @@ async fn tenir_toujours(
     // Les membres de l'annuaire local, tels que le dernier renvoi les a
     // donnés. Vide tant qu'aucune racine n'a renvoyé.
     let mut local: Vec<Annuaire> = Vec::new();
+    // **L'ANNUAIRE LOCAL QUI S'EST TU** (décision 113) : ses membres, quand
+    // un tour entier de lui n'a pas ouvert une connexion. Tant qu'on le
+    // tient, l'annonce aux racines demande le repli ; et c'est lui que la
+    // sonde du retour essaie.
+    let mut muet: Option<Vec<Annuaire>> = None;
+    // Une connexion s'est-elle ouverte chez lui pendant ce tour ?
+    let mut local_a_repondu = false;
     loop {
-        let connexion = match un_pas_aiguille(
+        let avant = aiguillage.cote();
+        let pas = un_pas_aiguille(
             &reglages,
             &local,
             &*alea,
             &mut aiguillage,
             Some(&partage.retrait),
         )
-        .await
-        {
+        .await;
+        // **UN TOUR DE L'ANNUAIRE LOCAL S'ACHÈVE QUAND L'AIGUILLAGE REVIENT
+        // AUX RACINES** ; s'il n'a pas ouvert une seule connexion, il s'est
+        // tu. Un membre qui ouvre puis refuse n'est pas muet : il répond, et
+        // le repli n'est pas pour lui.
+        if avant == Cote::Local && aiguillage.cote() == Cote::Racines && !local_a_repondu {
+            muet = Some(local.clone());
+        }
+        if aiguillage.cote() == Cote::Local && matches!(pas, Pas::Ouverte(_)) {
+            local_a_repondu = true;
+            muet = None;
+        }
+        let connexion = match pas {
             Pas::Ouverte(connexion) => connexion,
             Pas::Ratee => continue,
             Pas::Arret => return,
@@ -594,7 +660,13 @@ async fn tenir_toujours(
         };
 
         let mut connexion = connexion;
-        match tenir(&mut connexion, &identite, &annonces, &partage).await {
+        // **EN REPLI SEULEMENT CHEZ UNE RACINE** : l'annuaire local, lui, est
+        // l'endroit où le domaine veut l'annonce.
+        let repli = muet
+            .as_ref()
+            .filter(|_| aiguillage.cote() == Cote::Racines)
+            .map(|membres| (membres.clone(), reglages.retour, Arc::clone(&alea)));
+        match tenir(&mut connexion, &identite, &annonces, &partage, repli).await {
             // **LE RECUL NE REPART DE ZÉRO QU'ICI** : une connexion ouverte ne
             // prouve rien, une annonce acceptée prouve tout.
             //
@@ -608,8 +680,24 @@ async fn tenir_toujours(
             // `un_401_sur_une_racine_n_est_pas_definitif`.
             Issue::Attachee => {
                 aiguillage.reussite();
+                // Un tour neuf commence, du côté où l'on est : s'il est
+                // local, c'est lui qui dira si l'annuaire s'est tu depuis.
+                local_a_repondu = false;
                 partage.attachee.store(false, Ordering::Release);
+                partage.en_repli.store(false, Ordering::Release);
                 partage.ruptures.fetch_add(1, Ordering::Relaxed);
+            }
+            // **L'ANNUAIRE LOCAL RÉPOND DE NOUVEAU** : le bail des racines est
+            // fermé, et l'on va chez lui — par le même chemin qu'un renvoi,
+            // sans redemander aux racines ce qu'elles ont déjà dit.
+            Issue::VersLocal => {
+                let _ = connexion.fermer().await;
+                aiguillage.reussite();
+                let _ = aiguillage.renvoye();
+                local_a_repondu = false;
+                muet = None;
+                partage.attachee.store(false, Ordering::Release);
+                partage.en_repli.store(false, Ordering::Release);
             }
             Issue::Refusee => {}
             // **UN RENVOI SE SUIT, UNE FOIS** (`asl_client::renvoi`) : l'aiguillage
@@ -621,6 +709,7 @@ async fn tenir_toujours(
                     let membres = membres_du_renvoi(&renvoi).await;
                     if !membres.is_empty() && aiguillage.renvoye() {
                         local = membres;
+                        local_a_repondu = false;
                         partage.renvois.fetch_add(1, Ordering::Relaxed);
                         if let Ok(mut place) = partage.annuaire_local.lock() {
                             *place = Some(renvoi.annuaire().texte().as_str().to_owned());
@@ -646,24 +735,47 @@ enum Issue {
     Refusee,
     /// Renvoyés vers un annuaire local : le corps du `421`.
     Renvoyee(Vec<u8>),
+    /// Attachés en repli aux racines, puis l'annuaire local a répondu de
+    /// nouveau (décision 113) : il faut y aller.
+    VersLocal,
 }
+
+/// Ce qu'il faut pour annoncer en repli : les membres de l'annuaire local
+/// qui s'est tu, la cadence de la sonde, et l'aléa de ses poignées de main.
+type Repli = (
+    Vec<Annuaire>,
+    Duration,
+    Arc<dyn Fn() -> [u8; 16] + Send + Sync>,
+);
 
 /// S'authentifier, réannoncer, puis ne plus disparaître.
 ///
 /// Rend [`Issue::Attachee`] si l'attache a bien été établie — c'est ce qui
 /// distingue une rupture d'un refus, et le recul en dépend — et le corps du
 /// `421` si une racine renvoie ailleurs.
+///
+/// **EN REPLI** (`repli`, décision 113), l'annonce demande à la racine de
+/// tenir le bail ; si elle l'accepte, une [`SondeDuRetour`] essaie l'annuaire
+/// local à côté, et [`Issue::VersLocal`] est rendu dès qu'il répond. Si elle
+/// rend le `421` — le domaine ne le permet pas, ou c'est une racine d'avant —,
+/// c'est un renvoi comme un autre : le comportement d'avant.
 async fn tenir(
     connexion: &mut Connexion,
     identite: &Identite,
     annonces: &[Vec<u8>],
     partage: &Partage,
+    repli: Option<Repli>,
 ) -> Issue {
     if connexion.authentifier(identite).await.is_err() {
         return Issue::Refusee;
     }
     for annonce in annonces {
-        let reponse = match connexion.annoncer_encodee(annonce).await {
+        let annoncee = if repli.is_some() {
+            connexion.annoncer_encodee_en_repli(annonce).await
+        } else {
+            connexion.annoncer_encodee(annonce).await
+        };
+        let reponse = match annoncee {
             Ok(reponse) => reponse,
             Err(Faute::Renvoye(corps)) => return Issue::Renvoyee(corps),
             Err(_) => return Issue::Refusee,
@@ -696,6 +808,15 @@ async fn tenir(
     partage.attachee.store(true, Ordering::Release);
     partage.attaches.fetch_add(1, Ordering::Relaxed);
 
+    // **LA SONDE DU RETOUR, À CÔTÉ DU BAIL** : sa propre tâche, ses propres
+    // sockets — le bail des racines ne s'interrompt pas pendant qu'on cherche
+    // l'annuaire local. Elle meurt avec cette fonction.
+    let sonde = repli.map(|(membres, cadence, alea)| {
+        partage.en_repli.store(true, Ordering::Release);
+        partage.replis.fetch_add(1, Ordering::Relaxed);
+        SondeDuRetour::lancer(membres, cadence, alea)
+    });
+
     // **IL N'Y A RIEN À RÉANNONCER PÉRIODIQUEMENT.** La connexion est le bail :
     // tenir l'une tient l'autre, et le maintien posé plus haut la tient ouverte
     // — c'est `poll_transmit`, appelé par `entretenir`, qui pose le `PING`.
@@ -704,6 +825,9 @@ async fn tenir(
             break;
         }
         recueillir_les_poussees(connexion, partage);
+        if sonde.as_ref().is_some_and(SondeDuRetour::revenu) {
+            return Issue::VersLocal;
+        }
     }
     Issue::Attachee
 }
