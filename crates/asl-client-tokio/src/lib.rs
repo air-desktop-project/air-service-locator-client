@@ -23,6 +23,16 @@
 //! réannonce périodique à écrire — le keepalive est celui de QUIC, et fermer la
 //! connexion est le retrait. Ce que cette crate doit garantir est donc simple à
 //! dire et facile à manquer : **tant que le daemon vit, la connexion vit**.
+//!
+//! # ET QUAND L'ANNUAIRE LOCAL SE TAIT, LES RACINES TIENNENT LE BAIL
+//!
+//! Une [`Attache`] suit le `421` d'une racine vers l'annuaire local du
+//! domaine. S'il ne répond pas, elle annonce aux racines **en repli**
+//! (décision 113) : la racine tient le bail si le domaine le permet, rend le
+//! `421` sinon, et une [`SondeDuRetour`] ramène l'annonce chez l'annuaire
+//! local dès qu'il répond — sans lâcher le bail entre-temps. C'est ce que
+//! font `asl echo` et `asl announce`, avec la même sonde : voir le module
+//! `repli` et [`Etat::en_repli`].
 
 #![forbid(unsafe_code)]
 
@@ -44,6 +54,7 @@ mod confiance;
 pub mod domaines;
 mod pont;
 mod racines;
+mod repli;
 mod reponse;
 
 pub use appareil::{CompteCree, NOUVELLE_MAX, Nouvelle, Tenue};
@@ -58,6 +69,7 @@ pub use racines::{
     RacineApprise, apprendre_les_racines, est_une_racine_embarquee, racines_a_essayer,
     racines_embarquees,
 };
+pub use repli::{RETOUR_MS, SondeDuRetour};
 pub use reponse::Reponse;
 
 /// Ce qu'une connexion peut refuser.
@@ -1118,7 +1130,17 @@ impl Connexion {
         &mut self,
         annonce: &asl_proto::Annonce<'_>,
     ) -> Result<Vec<u8>, Faute> {
-        self.annoncer_vers(b"/v1/annonce?fallback=roots", &encoder(annonce)?)
+        self.annoncer_encodee_en_repli(&encoder(annonce)?).await
+    }
+
+    /// [`Connexion::annoncer_en_repli`], pour une annonce **déjà encodée** —
+    /// celles qu'une [`Attache`] tient et répète à chaque reconnexion.
+    ///
+    /// # Errors
+    ///
+    /// Celles de [`Connexion::annoncer_encodee`].
+    pub async fn annoncer_encodee_en_repli(&mut self, annonce: &[u8]) -> Result<Vec<u8>, Faute> {
+        self.annoncer_vers(b"/v1/annonce?fallback=roots", annonce)
             .await
     }
 

@@ -550,25 +550,24 @@ pub async fn annonce(
         );
 
         // On tient — et, en repli, on guette l'annuaire local à côté.
-        let revenu = Arc::new(AtomicBool::new(false));
-        let guet = muet_local.clone().filter(|_| en_repli).map(|chez_lui| {
-            tokio::spawn(crate::muet::guetter_le_retour(
-                chez_lui,
-                Arc::clone(&revenu),
-            ))
-        });
+        let sonde = muet_local
+            .as_ref()
+            .filter(|_| en_repli)
+            .map(crate::muet::sonder_le_retour);
+        let revenu = || {
+            sonde
+                .as_ref()
+                .is_some_and(asl_client_tokio::SondeDuRetour::revenu)
+        };
         while connexion.vivante() && !arret.load(Ordering::Acquire) {
             if connexion.entretenir(500).await.is_err() {
                 break;
             }
-            if revenu.load(Ordering::Acquire) {
+            if revenu() {
                 break;
             }
         }
-        if let Some(tache) = guet {
-            tache.abort();
-        }
-        if revenu.load(Ordering::Acquire) && !arret.load(Ordering::Acquire) {
+        if revenu() && !arret.load(Ordering::Acquire) {
             println!(
                 "repli aux racines : l'annuaire local répond de nouveau — l'annonce des \
                  racines est fermée, et l'on s'annonce chez lui."

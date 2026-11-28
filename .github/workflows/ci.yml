@@ -372,6 +372,25 @@ jobs:
       - name: check-couverture
         run: ./scripts/check-couverture.sh
 
+  # ── Le repli aux racines, contre le vrai serveur (décision 113) ───────────
+  #
+  # JOB SÉPARÉ : il construit `asl-server` à la révision que `Cargo.toml`
+  # épingle — une dépendance de CI, jamais de la bibliothèque —, puis fait
+  # tourner une racine et un annuaire local, et y lance `asl echo` et
+  # l'attache d'`asl-client-tokio`. Une à deux minutes : la sonde du retour a
+  # la cadence de production. Le runner n'est pas root, et c'est requis (C8).
+  repli:
+    name: repli aux racines, de bout en bout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Toolchain épinglée
+        run: rustup show active-toolchain
+
+      - name: check-repli
+        run: ./scripts/check-repli.sh
+
   # ── Smoke-fuzz borné (C3) ─────────────────────────────────────────────────
   #
   # UN DÉTECTEUR DE RÉGRESSION, PAS UNE CAMPAGNE. Aucun nightly à installer :
