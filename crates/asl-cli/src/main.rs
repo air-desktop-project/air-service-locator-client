@@ -49,6 +49,7 @@ mod commandes;
 mod domaines;
 mod echo;
 mod etat;
+mod muet;
 mod passerelle;
 mod ping;
 mod rendu;

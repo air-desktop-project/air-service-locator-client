@@ -290,7 +290,7 @@ pub(crate) async fn ouvrir_et_relire(
 }
 
 /// Ouvre une connexion, avec la patience d'une personne et non d'un daemon.
-async fn ouvrir(reglages: &Reglages) -> Result<Connexion, Issue> {
+pub(crate) async fn ouvrir(reglages: &Reglages) -> Result<Connexion, Issue> {
     let secondes = patience();
     let patience = tokio::time::Duration::from_secs(secondes);
     match tokio::time::timeout(
@@ -464,14 +464,27 @@ pub async fn annonce(
     // changé d'hébergeur. **UN SEUL SAUT** : un `421` reçu de l'annuaire
     // local n'est pas suivi, il est une faute (la même règle que l'attache).
     let mut local: Option<Reglages> = None;
+    // **LES RENVOIS VERS UN ANNUAIRE LOCAL MUET SE COMPTENT** (décision 111),
+    // comme pour l'écho : une ALERTE au seuil, et un recul entre deux tours.
+    let mut muets = crate::muet::RenvoisMuets::default();
+    // **L'ANNUAIRE LOCAL QUI S'EST TU** (décision 113), comme pour l'écho.
+    let mut muet_local: Option<Reglages> = None;
 
     loop {
         let mut connexion = match &local {
             Some(chez_lui) => match ouvrir(chez_lui).await {
                 Ok(connexion) => connexion,
                 Err(quoi) => {
-                    println!("l'annuaire local ne répond pas ({quoi:?}) — retour aux racines.");
-                    local = None;
+                    println!("l'annuaire local ne répond pas ({quoi:?}).");
+                    let (ligne, recul) = muets.muet(std::time::Instant::now());
+                    if !ligne.is_empty() {
+                        println!("{ligne}");
+                    }
+                    muet_local = local.take();
+                    tokio::time::sleep(recul).await;
+                    if arret.load(Ordering::Acquire) {
+                        return Ok(());
+                    }
                     continue;
                 }
             },
@@ -493,7 +506,14 @@ pub async fn annonce(
             .authentifier(identite)
             .await
             .map_err(refus_de_l_annuaire)?;
-        let corps = match connexion.annoncer(&annonce).await {
+        // **EN REPLI AUX RACINES** (décision 113), si l'annuaire local s'est tu.
+        let en_repli = local.is_none() && muet_local.is_some();
+        let annoncee = if en_repli {
+            connexion.annoncer_en_repli(&annonce).await
+        } else {
+            connexion.annoncer(&annonce).await
+        };
+        let corps = match annoncee {
             Ok(corps) => corps,
             Err(FauteReseau::Renvoye(corps)) if local.is_none() => {
                 let _ = connexion.fermer().await;
@@ -512,6 +532,16 @@ pub async fn annonce(
         if let Ok(bail) = asl_client_tokio::cadence_du_bail(&corps) {
             connexion.maintenir(bail);
         }
+        let retabli = muets.tenu();
+        if en_repli {
+            println!(
+                "repli aux racines : l'annuaire local ne répond pas, et le domaine permet le \
+                 repli — l'annonce est tenue par la racine, et reviendra chez lui dès qu'il \
+                 répond (décision 113)."
+            );
+        } else if let Some(ligne) = retabli {
+            println!("{ligne}");
+        }
         println!("{}", rendu::reponse(&corps).map_err(Issue::Injoignable)?);
         println!();
         println!(
@@ -519,11 +549,33 @@ pub async fn annonce(
              proprement ; tuer le processus la laisserait vivre une minute de plus."
         );
 
-        // On tient.
+        // On tient — et, en repli, on guette l'annuaire local à côté.
+        let revenu = Arc::new(AtomicBool::new(false));
+        let guet = muet_local.clone().filter(|_| en_repli).map(|chez_lui| {
+            tokio::spawn(crate::muet::guetter_le_retour(
+                chez_lui,
+                Arc::clone(&revenu),
+            ))
+        });
         while connexion.vivante() && !arret.load(Ordering::Acquire) {
             if connexion.entretenir(500).await.is_err() {
                 break;
             }
+            if revenu.load(Ordering::Acquire) {
+                break;
+            }
+        }
+        if let Some(tache) = guet {
+            tache.abort();
+        }
+        if revenu.load(Ordering::Acquire) && !arret.load(Ordering::Acquire) {
+            println!(
+                "repli aux racines : l'annuaire local répond de nouveau — l'annonce des \
+                 racines est fermée, et l'on s'annonce chez lui."
+            );
+            let _ = connexion.fermer().await;
+            local = muet_local.take();
+            continue;
         }
 
         if arret.load(Ordering::Acquire) {
