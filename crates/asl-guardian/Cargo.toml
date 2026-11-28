@@ -1,0 +1,28 @@
+[package]
+name = "asl-guardian"
+description = "Le gardien des ouvertures : tient dans le pare-feu de la machine ce dont air-service-locator et les services déclarés ont besoin, quel que soit le préfixe du moment (décision 113)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+# **UN SERVICE SYSTÈME, À PART D'`asl`.** `asl` est un outil d'utilisateur, et
+# son paquet ne pose rien qui tourne en root (`scripts/paquet.sh`) ; le gardien
+# EST ce qui tourne en root, avec `CAP_NET_ADMIN` et rien d'autre. Deux crates,
+# deux paquets : qui installe `asl` n'installe pas un démon privilégié sans le
+# savoir.
+[[bin]]
+name = "asl-guardian"
+path = "src/main.rs"
+
+# **UNE SEULE DÉPENDANCE, ET ELLE EST À NOUS** : `asl-adresses` lit les
+# adresses IPv6 et leurs drapeaux, sans que cette crate ait besoin d'un
+# `unsafe` (elle porte `#![forbid(unsafe_code)]`). Ni netlink à la main, ni
+# crate tierce : les événements viennent d'`ip -o monitor`, les ensembles
+# d'`ipset restore` — deux outils du système, appelés comme des programmes.
+[dependencies]
+asl-adresses.workspace = true
+
+[lints]
+workspace = true

@@ -50,6 +50,7 @@ members = [
     "crates/asl-client-android",
     "crates/asl-cli",
     "crates/asl-upnp",
+    "crates/asl-guardian",
 ]
 
 # `fuzz/` est une crate cargo-fuzz HORS de ce workspace : `libfuzzer-sys` et
@@ -59,7 +60,7 @@ members = [
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.30.2"
+version = "0.32.0"
 edition = "2024"
 # PAS DE `rust-version`, ET C'EST DÉLIBÉRÉ.
 #
@@ -75,11 +76,12 @@ authors = ["air-service-locator contributors"]
 repository = "https://github.com/air-desktop-project/air-service-locator-client"
 
 [workspace.dependencies]
-asl-adresses = { path = "crates/asl-adresses", version = "0.30.2" }
-asl-client = { path = "crates/asl-client", version = "0.30.2" }
-asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.30.2" }
-asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.30.2" }
-asl-upnp = { path = "crates/asl-upnp", version = "0.30.2" }
+asl-adresses = { path = "crates/asl-adresses", version = "0.32.0" }
+asl-client = { path = "crates/asl-client", version = "0.32.0" }
+asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.32.0" }
+asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.32.0" }
+asl-upnp = { path = "crates/asl-upnp", version = "0.32.0" }
+asl-guardian = { path = "crates/asl-guardian", version = "0.32.0" }
 
 # La grammaire, tirée du dépôt qui porte les spécifications.
 #

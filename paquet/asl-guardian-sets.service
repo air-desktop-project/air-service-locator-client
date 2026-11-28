@@ -1,0 +1,40 @@
+# Les deux ensembles `ipset` du gardien, créés AVANT ufw — `guardian.md`
+# §5.1, décision 113.
+#
+# ── POURQUOI CETTE UNITÉ EXISTE ─────────────────────────────────────────────
+#
+# L'accroche que pose `asl-guardian --install-hook` nomme deux ensembles
+# (`asl-guardian-6`, `asl-guardian-4`). Un ensemble ne survit pas à un
+# redémarrage, et une règle qui nomme un ensemble absent fait échouer
+# `iptables-restore` : ufw ne chargerait plus RIEN, et la machine démarrerait
+# sans pare-feu. Cette unité les recrée, vides, avant ufw ; le gardien les
+# remplit ensuite.
+#
+# **Non root, comme le gardien (C21)** : un utilisateur dynamique et
+# `CAP_NET_ADMIN`, rien d'autre — créer deux ensembles n'en demande pas plus.
+#
+# C'est `--install-hook` qui l'active (`WantedBy=ufw.service`), et `--remove`
+# qui la désactive. **Un retrait du paquet défait tout**, accroche comprise :
+# sans quoi elle resterait dans ufw sans personne pour créer ses ensembles. Le
+# `prerm` du paquet n'est qu'un `exec /usr/sbin/asl-guardian --remove-hook`
+# (C22), et c'est le binaire qui décide : une mise à jour garde tout.
+
+[Unit]
+Description=asl-guardian — les ensembles ipset, avant ufw
+Documentation=https://github.com/air-desktop-project/air-service-locator-server/blob/main/docs/guardian.md
+DefaultDependencies=no
+After=local-fs.target
+Before=ufw.service network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/asl-guardian --create-sets
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+
+[Install]
+WantedBy=ufw.service

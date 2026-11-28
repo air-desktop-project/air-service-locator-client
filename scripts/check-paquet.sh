@@ -6,8 +6,12 @@
 #
 # Un paquet s'installe sur la machine de quelqu'un d'autre, avec les privilèges
 # du superutilisateur. Celui-ci n'a AUCUN script de mainteneur, et c'est une
-# promesse : rien de ce dépôt ne s'exécute en root chez un inconnu. Aucun essai
-# Rust ne peut la tenir — c'est ici qu'elle se tient.
+# promesse : rien de ce paquet ne s'exécute en root chez un inconnu. Aucun essai
+# Rust ne peut la tenir — c'est ici qu'elle se tient. (Les règles de la suite,
+# C21 et C22 de `contraintes.md` du dépôt serveur, permettent un service
+# système justifié et un script de mainteneur réduit à un `exec` ; `asl`, outil
+# d'utilisateur, n'a besoin ni de l'un ni de l'autre. Le gardien, qui en a
+# besoin, a son paquet et son contrôle : `check-paquet-guardian.sh`.)
 #
 # Et il en porte d'autres : que ce qu'il pose soit exactement un binaire, sa
 # licence et l'unité utilisateur de l'écho, rien sous `/etc`, rien dans le
@@ -18,8 +22,8 @@
 #
 # Calqué sur `scripts/check-paquet.sh` du dépôt serveur ; ce qui n'y est pas
 # (l'unité système, la posture d'attestation, le purge, les doublures du
-# `postinst`) n'a pas d'objet ici, puisqu'il n'y a ni service système ni script
-# de mainteneur.
+# `postinst`) n'a pas d'objet ici, puisque ce paquet n'a ni service système ni
+# script de mainteneur.
 set -euo pipefail
 
 racine=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -204,7 +208,7 @@ install -d "$essai/CONTROLE"
 dpkg-deb --control "$paquet" "$essai/CONTROLE"
 for script in preinst postinst prerm postrm config triggers; do
     [ -e "$essai/CONTROLE/$script" ] \
-        && rate "le paquet porte un \`$script\` — un outil d'utilisateur n'en a pas besoin"
+        && rate "le paquet porte un \`$script\` — un outil d'utilisateur n'en a pas besoin (C22 : et, s'il en fallait un, un exec vers un binaire)"
 done
 conclure "control seul"
 
