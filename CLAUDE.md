@@ -642,6 +642,34 @@ Ce que chaque dépôt de code devra faire :
    voit sa connexion fermée puis `401`, comme d'une révocation de clé. Pas de
    verbe, pas d'ABI.
 
+**Le préfixe de la box a changé — décisions 110 et 111 (oxygen, 2026-11-28).**
+Le préfixe IPv6 de la Livebox a changé vers le 12/11. Neon, oxygen, carbon et speedy n'ont
+tenu aucun bail d'écho pendant seize jours : les règles ufw (6630, 6631–6639)
+et les deux `--peer` de la paire speedy/helium portaient l'ancien préfixe, les
+racines renvoyaient chaque écho vers la paire muette, et l'écho bouclait sans
+un mot. Réparé à la main le 28/11 (ufw `from any`, `--peer` sur les adresses ULA,
+ sauvegardes `*.avant-prefixe-20261128`). Deux
+PR, **non mergées** :
+
+- **serveur 0.47.0** (branche `paire-par-identite`) : `--peer n-…` seul,
+  l'adresse demandée aux racines par `PUT /v1/federation/paire`
+  (`"adresses":true`) et relue à chaque tour ; `ALERTE` au journal après dix
+  ouvertures manquées de la voie entre membres, puis toutes les dix minutes ;
+  `"echecs":N` dans `GET /v1/replication`. Spécifié dans `annuaires.md` §2 ter.
+- **client 0.28.0** (branche `echo-renvoi-muet`) : `asl echo` et `asl
+  announce` comptent les renvois vers un annuaire local muet, reculent (1 s
+  doublée, plafond 60 s) et le disent en `ALERTE` au cinquième tour.
+
+**Ce que speedy doit faire, après merge** : déployer 0.47.0 sur **nitrogen et
+argon d'abord** (une racine d'avant refuse le drapeau `adresses`), puis sur
+speedy et helium ; alors seulement passer leurs `federation.conf` à
+`--peer n-4EQRD1VWYQQB1Y9C3T49Z8F8Z9` (speedy) et
+`--peer n-7MSV5RPCXBZH25PQM4ZPE5X87P` (helium), et vérifier au journal
+« paire : … se joint à … ». Le `.deb` client 0.28.0 sur les machines de la
+maison. **Question ouverte pour Thierry**, notée dans `annuaires.md` : tenir
+le bail aux racines quand l'annuaire local se tait touche l'autorité par
+domaine — trois pistes (α, β, γ), rien de codé.
+
 ### Ce que speedy attend d'oxygen
 
 **Une CAPTURE réelle**, pour figer deux vérifications d'attestation aujourd'hui

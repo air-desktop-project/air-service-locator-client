@@ -464,14 +464,25 @@ pub async fn annonce(
     // changé d'hébergeur. **UN SEUL SAUT** : un `421` reçu de l'annuaire
     // local n'est pas suivi, il est une faute (la même règle que l'attache).
     let mut local: Option<Reglages> = None;
+    // **LES RENVOIS VERS UN ANNUAIRE LOCAL MUET SE COMPTENT** (décision 111),
+    // comme pour l'écho : une ALERTE au seuil, et un recul entre deux tours.
+    let mut muets = crate::muet::RenvoisMuets::default();
 
     loop {
         let mut connexion = match &local {
             Some(chez_lui) => match ouvrir(chez_lui).await {
                 Ok(connexion) => connexion,
                 Err(quoi) => {
-                    println!("l'annuaire local ne répond pas ({quoi:?}) — retour aux racines.");
+                    println!("l'annuaire local ne répond pas ({quoi:?}).");
+                    let (ligne, recul) = muets.muet(std::time::Instant::now());
+                    if !ligne.is_empty() {
+                        println!("{ligne}");
+                    }
                     local = None;
+                    tokio::time::sleep(recul).await;
+                    if arret.load(Ordering::Acquire) {
+                        return Ok(());
+                    }
                     continue;
                 }
             },
@@ -511,6 +522,9 @@ pub async fn annonce(
         // racines qui le disaient tour à tour vivant et introuvable.
         if let Ok(bail) = asl_client_tokio::cadence_du_bail(&corps) {
             connexion.maintenir(bail);
+        }
+        if let Some(ligne) = muets.tenu() {
+            println!("{ligne}");
         }
         println!("{}", rendu::reponse(&corps).map_err(Issue::Injoignable)?);
         println!();

@@ -489,6 +489,9 @@ async fn tenir_l_echo(
     // — la même règle qu'`asl announce` : un seul saut, et l'on revient aux
     // racines quand il se tait.
     let mut local: Option<Reglages> = None;
+    // **LES RENVOIS VERS UN ANNUAIRE LOCAL MUET SE COMPTENT** (décision 111) :
+    // une ALERTE au seuil, et un recul entre deux tours.
+    let mut muets = crate::muet::RenvoisMuets::default();
     loop {
         if arret.load(Ordering::Acquire) {
             println!("écho arrêté.");
@@ -539,8 +542,15 @@ async fn tenir_l_echo(
                 continue;
             }
             Err(Joindre::Muet) => {
-                println!("l'annuaire local ne répond pas — retour aux racines.");
+                let (ligne, recul) = muets.muet(std::time::Instant::now());
+                if !ligne.is_empty() {
+                    println!("{ligne}");
+                }
                 local = None;
+                if dormir(recul, &arret).await {
+                    println!("écho arrêté.");
+                    return Ok(());
+                }
                 continue;
             }
         };
@@ -625,6 +635,9 @@ async fn tenir_l_echo(
         };
         if let Ok(bail) = asl_client_tokio::cadence_du_bail(&corps) {
             connexion.maintenir(bail);
+        }
+        if let Some(ligne) = muets.tenu() {
+            println!("{ligne}");
         }
         dire_le_bail(annuaire, distante, &corps);
         let mut annonce_tenue = AnnonceTenue {
@@ -1280,6 +1293,25 @@ fn juger_la_liaison(adresse: IpAddr) -> Result<IpAddr, Issue> {
             )
         }
         bonne => Ok(bonne),
+    }
+}
+
+/// Dort ce recul, en regardant l'arrêt toutes les [`ENTRETIEN_MS`] ; rend
+/// `true` si l'arrêt a été demandé. Un recul d'une minute ne doit pas faire
+/// attendre une minute un Ctrl-C ou un `systemctl stop`.
+async fn dormir(recul: std::time::Duration, arret: &AtomicBool) -> bool {
+    let fin = std::time::Instant::now().checked_add(recul);
+    loop {
+        if arret.load(Ordering::Acquire) {
+            return true;
+        }
+        let reste = fin.map_or(std::time::Duration::ZERO, |fin| {
+            fin.saturating_duration_since(std::time::Instant::now())
+        });
+        if reste.is_zero() {
+            return false;
+        }
+        tokio::time::sleep(reste.min(std::time::Duration::from_millis(ENTRETIEN_MS))).await;
     }
 }
 
