@@ -207,9 +207,23 @@ jobs:
       # Le mode Swift 6, parce que c'est lui qui fait REFUSER le partage d'un
       # `Client` entre domaines d'isolement — ce qui remplace le verrou que les
       # liaisons Python, Ruby et Kotlin posent à l'exécution.
-      - uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: "6.0"
+      #
+      # **LE SWIFT DE L'IMAGE, ET NON `swift-actions/setup-swift`** (2026-11-28) :
+      # `ubuntu-latest` est passé à Ubuntu 26.04, pour laquelle l'action ne
+      # connaît aucune distribution de Swift — elle s'arrêtait sur « Unexpected
+      # error » avant la moindre barrière. L'image porte déjà Swift (6.4.3 au
+      # 22/11), et le mode Swift 6 se demande au compilateur
+      # (`-swift-version 6`), pas à l'installation. On exige seulement un
+      # Swift 6 au moins : un Swift plus ancien ne saurait pas refuser ce que
+      # la barrière éprouve.
+      - name: Swift de l'image (6 au moins)
+        run: |
+          swift --version
+          majeure=$(swift --version 2>&1 | sed -n 's/.*Swift version \([0-9][0-9]*\)\..*/\1/p' | head -1)
+          if [ -z "$majeure" ] || [ "$majeure" -lt 6 ]; then
+            echo "ÉCHEC : il faut Swift 6 au moins, l'image porte « $(swift --version 2>&1 | head -1) »."
+            exit 1
+          fi
 
       - name: check-swift
         run: ./scripts/check-swift.sh
