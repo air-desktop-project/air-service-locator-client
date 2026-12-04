@@ -52,6 +52,9 @@
 # `cargo-fuzz` 0.13.1 choisit `x86_64-unknown-linux-gnu` ; 0.13.2 choisit musl,
 # dont la libc statique est INCOMPATIBLE avec le sanitizer. Le job passait en
 # local et échouait en CI, à la seule faveur d'un écart de version de l'outil.
+# Elle est déduite de l'architecture de la machine (x86_64 ou aarch64) par
+# `cible-fuzz.sh` — écrite en dur jusqu'au 2026-12-04, elle empêchait le fuzz de
+# compiler sur ARM.
 #
 # # PENDANT QU'UNE CAMPAGNE TOURNE, NE PAS TOUCHER AU DÉPÔT
 #
@@ -65,8 +68,13 @@ set -euo pipefail
 # Les mêmes que le workflow, pour que l'épreuve locale soit celle de la CI.
 export RUSTFLAGS="${RUSTFLAGS:--D warnings}"
 
-# `cargo-fuzz` 0.13.2 choisit musl par défaut, incompatible avec le sanitizer.
-CIBLE_DE_COMPILATION="x86_64-unknown-linux-gnu"
+# La cible : celle de la machine, nommée (voir `cible-fuzz.sh`).
+# shellcheck source-path=SCRIPTDIR source=cible-fuzz.sh
+. "$(dirname "$0")/cible-fuzz.sh"
+if [ -n "${CIBLE_FUZZ_HORS_LINUX-}" ]; then
+    echo "ÉCHEC : le fuzz ne s'exécute que sous Linux (sanitizer, libFuzzer)." >&2
+    exit 1
+fi
 
 smoke=0
 case "${1-}" in
