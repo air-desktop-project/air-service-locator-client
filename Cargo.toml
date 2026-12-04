@@ -76,12 +76,14 @@ authors = ["air-service-locator contributors"]
 repository = "https://github.com/air-desktop-project/air-service-locator-client"
 
 [workspace.dependencies]
+# Les arêtes INTERNES : chacune a au moins un consommateur dans le workspace.
+# `asl-guardian`, un binaire que rien n'importe, n'y figure donc pas — Cargo 1.100
+# le signalait (`cargo::unused_workspace_dependencies`), et il avait raison.
 asl-adresses = { path = "crates/asl-adresses", version = "0.34.1" }
 asl-client = { path = "crates/asl-client", version = "0.34.1" }
 asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.34.1" }
 asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.34.1" }
 asl-upnp = { path = "crates/asl-upnp", version = "0.34.1" }
-asl-guardian = { path = "crates/asl-guardian", version = "0.34.1" }
 
 # La grammaire, tirée du dépôt qui porte les spécifications.
 #
