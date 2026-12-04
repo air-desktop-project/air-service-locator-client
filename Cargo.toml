@@ -60,13 +60,13 @@ members = [
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.34.0"
+version = "0.34.1"
 edition = "2024"
 # PAS DE `rust-version`, ET C'EST DÉLIBÉRÉ.
 #
 # Ce champ déclare une version MINIMALE, ce qui n'a de sens que si l'on accepte
 # d'être compilé par plusieurs toolchains. Ici `rust-toolchain.toml` en épingle
-# UNE, datée, celle d'Air : il n'y a pas d'intervalle à déclarer, et un
+# UNE, en version exacte, celle d'Air : il n'y a pas d'intervalle à déclarer, et un
 # `rust-version` en inventerait un que personne ne vérifie.
 #
 # Il redeviendra utile le jour où ces crates seront publiées sur crates.io — un
@@ -76,12 +76,14 @@ authors = ["air-service-locator contributors"]
 repository = "https://github.com/air-desktop-project/air-service-locator-client"
 
 [workspace.dependencies]
-asl-adresses = { path = "crates/asl-adresses", version = "0.34.0" }
-asl-client = { path = "crates/asl-client", version = "0.34.0" }
-asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.34.0" }
-asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.34.0" }
-asl-upnp = { path = "crates/asl-upnp", version = "0.34.0" }
-asl-guardian = { path = "crates/asl-guardian", version = "0.34.0" }
+# Les arêtes INTERNES : chacune a au moins un consommateur dans le workspace.
+# `asl-guardian`, un binaire que rien n'importe, n'y figure donc pas — Cargo 1.100
+# le signalait (`cargo::unused_workspace_dependencies`), et il avait raison.
+asl-adresses = { path = "crates/asl-adresses", version = "0.34.1" }
+asl-client = { path = "crates/asl-client", version = "0.34.1" }
+asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.34.1" }
+asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.34.1" }
+asl-upnp = { path = "crates/asl-upnp", version = "0.34.1" }
 
 # La grammaire, tirée du dépôt qui porte les spécifications.
 #

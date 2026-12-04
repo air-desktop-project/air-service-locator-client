@@ -52,6 +52,9 @@
 # `cargo-fuzz` 0.13.1 choisit `x86_64-unknown-linux-gnu` ; 0.13.2 choisit musl,
 # dont la libc statique est INCOMPATIBLE avec le sanitizer. Le job passait en
 # local et échouait en CI, à la seule faveur d'un écart de version de l'outil.
+# Elle est déduite de l'architecture de la machine (x86_64 ou aarch64) par
+# `cible-fuzz.sh` — écrite en dur jusqu'au 2026-12-04, elle empêchait le fuzz de
+# compiler sur ARM.
 #
 # # PENDANT QU'UNE CAMPAGNE TOURNE, NE PAS TOUCHER AU DÉPÔT
 #
@@ -65,8 +68,13 @@ set -euo pipefail
 # Les mêmes que le workflow, pour que l'épreuve locale soit celle de la CI.
 export RUSTFLAGS="${RUSTFLAGS:--D warnings}"
 
-# `cargo-fuzz` 0.13.2 choisit musl par défaut, incompatible avec le sanitizer.
-CIBLE_DE_COMPILATION="x86_64-unknown-linux-gnu"
+# La cible : celle de la machine, nommée (voir `cible-fuzz.sh`).
+# shellcheck source-path=SCRIPTDIR source=cible-fuzz.sh
+. "$(dirname "$0")/cible-fuzz.sh"
+if [ -n "${CIBLE_FUZZ_HORS_LINUX-}" ]; then
+    echo "ÉCHEC : le fuzz ne s'exécute que sous Linux (sanitizer, libFuzzer)." >&2
+    exit 1
+fi
 
 smoke=0
 case "${1-}" in
@@ -174,7 +182,12 @@ while read -r cible graines_de_la_cible; do
     # et la boucle s'arrêterait après la première cible — en rendant un OK, parce
     # qu'aucune des suivantes n'aurait échoué. Un gate qui n'examine qu'une cible
     # sur deux et se déclare vert est exactement ce qu'on cherche à éviter.
-    if ! cargo fuzz run "$cible" \
+    #
+    # `RUSTC_BOOTSTRAP=1` SUR CETTE COMMANDE SEULEMENT : `cargo fuzz run` passe
+    # `-Z sanitizer=address` et d'autres options instables, que la stable épinglée
+    # par `rust-toolchain.toml` (1.100.1, celle d'Air) n'accepte que sous cette
+    # variable (ADR-207 d'Air, D6). Pas de nightly : ce serait un second LLVM.
+    if ! RUSTC_BOOTSTRAP=1 cargo fuzz run "$cible" \
         --target "$CIBLE_DE_COMPILATION" \
         "corpus/$cible" "seeds/$graines_de_la_cible" \
         -- -max_total_time="$secondes" < /dev/null; then

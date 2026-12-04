@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 #
-# check-toolchain — une seule toolchain, celle d'Air, datée. (C16)
+# check-toolchain — une seule toolchain, celle d'Air, en version exacte. (C16)
 #
 # # LA CONTRAINTE EST FACILE À VIOLER DE BONNE FOI
 #
-# Ce dépôt n'a besoin de rien de ce que nightly apporte. Quelqu'un remarquera
-# qu'il pourrait revenir sur stable, et il aura raison LOCALEMENT. Il aura tort
-# globalement : la pile QUIC migrera dans `air`, et il y aura une version
-# `linux-air` de ces composants, qui exige `-Z build-std`. Deux pins, ce sont
-# deux LLVM, et les profils de couverture que l'un écrit, l'autre ne sait pas les
-# relire — la panne qu'Air a payée le 2026-08-15.
+# Ce dépôt n'emploie aucune fonction instable. Quelqu'un remarquera qu'il
+# pourrait suivre une autre stable — la plus faible qui suffit, ou la dernière —,
+# et il aura raison LOCALEMENT. Il aura tort globalement : la pile QUIC migrera
+# dans `air`, et il y aura une version `linux-air` de ces composants, construite
+# par la toolchain d'Air. Deux pins, ce sont deux LLVM, et les profils de
+# couverture que l'un écrit, l'autre ne sait pas les relire — la panne qu'Air a
+# payée le 2026-08-15.
 #
 # # TROIS CONTRÔLES, ET LE TROISIÈME NE TOURNE QUE CHEZ NOUS
 #
@@ -32,7 +33,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-attendu="nightly-2026-08-15"
+attendu="1.100.1"
 toolchain_air="$HOME/Code/air/rust-toolchain.toml"
 
 echo "check-toolchain — une seule toolchain, celle d'Air (C16)"
