@@ -1,14 +1,26 @@
 # Toolchain Rust — **CELLE D'AIR, ET RIEN D'AUTRE**.
 #
-# # Pourquoi celle-là, et pourquoi pas « la plus faible qui suffit »
+# # Laquelle : Rust 1.100.1, une STABLE, épinglée exactement (ADR-207 d'Air)
 #
-# Ce dépôt n'a besoin de rien de ce que nightly apporte. Il pourrait tourner sur
-# stable, et c'est ce qu'il faisait — `1.98.0`, avec en commentaire l'argument
-# « la contrainte la plus faible qui suffit ».
+# Air, AMS et ASL compilent avec la même version, et c'est une version STABLE :
+# six semaines de bêta, et des versions de maintenance. Le nightly précédent
+# (`nightly-2026-08-15`) portait la miscompilation des retours `bool` des
+# fonctions `extern "C"` sur x86_64 que la 1.99.1 corrige — précisément le genre
+# de défaut qu'une bibliothèque chargée par d'autres via son ABI C ne doit pas
+# porter.
 #
-# **CET ARGUMENT ÉTAIT LE BON POUR UN DÉPÔT ISOLÉ, ET LE MAUVAIS POUR CELUI-CI.**
+# **Ce dépôt est sur stable au sens plein** pour son code : il n'emploie aucune
+# fonction instable. Deux OUTILS en emploient une, et eux seuls la reçoivent, par
+# `RUSTC_BOOTSTRAP=1` posé sur la seule commande qui en a besoin (ADR-207 D6) :
 #
-# Deux raisons le renversent :
+#   - `scripts/check-sans-c.sh`, pour `cargo build --unit-graph -Z unstable-options` ;
+#   - le fuzz (`cargo fuzz`), pour `-Z sanitizer=address`.
+#
+# # Pourquoi celle d'Air, et pas « la plus faible qui suffit »
+#
+# Ce dépôt n'a besoin de rien qu'Air ne prenne déjà. L'argument « la contrainte
+# la plus faible qui suffit » serait bon pour un dépôt isolé ; il est mauvais pour
+# celui-ci, pour deux raisons :
 #
 #   1. **Nous tirons du code d'`air-mail-server`** — la pile QUIC et HTTP/3 — et
 #      ce code a vocation à MIGRER DANS `air`. Le jour où il y sera, il sera
@@ -19,23 +31,22 @@
 #
 #   2. **Il y aura une version `linux-air` de tous ces composants.** Elle
 #      reposera sur la bibliothèque standard de `linux-air`, une cible JSON
-#      custom et `-Z build-std` : cela ne compile QUE sur nightly. Découvrir ce
-#      jour-là que le code ne passe pas la toolchain d'Air serait le découvrir
-#      trop tard.
+#      custom et `-Z build-std`, qu'Air obtient de CETTE MÊME version par
+#      `RUSTC_BOOTSTRAP=1`. Découvrir ce jour-là que le code ne passe pas la
+#      toolchain d'Air serait le découvrir trop tard.
 #
-# **Le pin est DATÉ**, jamais un canal roulant : c'est ce qui rend une
-# vérification rejouable. `nightly` tout court désigne une version différente
-# chaque jour, et un échec de CI ne dirait plus si c'est le code ou l'amont qui a
-# bougé.
+# **Le pin est une version EXACTE**, jamais un canal : `stable` tout court
+# désigne une version différente toutes les six semaines, et un échec de CI ne
+# dirait plus si c'est le code ou l'amont qui a bougé.
 #
 # # Ce fichier ne se modifie pas seul
 #
 # Il doit rester ÉGAL à `~/Code/air/rust-toolchain.toml`. Un écart entre les deux
 # est une régression, pas une variante — et il faut le corriger ici, en
-# s'alignant sur Air, jamais l'inverse.
+# s'alignant sur Air, jamais l'inverse. `scripts/check-toolchain.sh` le vérifie.
 
 [toolchain]
-channel = "nightly-2026-08-15"
+channel = "1.100.1"
 # `rust-src` : exigé par `-Z build-std`, donc par la future cible `linux-air`.
 # Il ne sert à rien aujourd'hui, et il est là pour que la toolchain soit LA MÊME
 # que celle d'Air — un composant en moins ferait un pin qui n'en est plus un.

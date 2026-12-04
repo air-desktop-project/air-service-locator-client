@@ -724,8 +724,11 @@ C'est le dernier verrou avant que l'attestation soit exigible en production.
   ligne de commande se nomme en anglais ; un ajout au texte d'un message, en
   français. (Décision de Thierry, 2026-09-15 ; la table est plus haut.)
 
-- **Une seule toolchain, celle d'Air** (`rust-toolchain.toml`,
-  `nightly-2026-08-15`). Elle ne se modifie pas seule.
+- **Une seule toolchain, celle d'Air** (`rust-toolchain.toml`, Rust
+  `1.100.1`, une stable épinglée exactement — ADR-207 d'Air). Elle ne se
+  modifie pas seule. Les deux outils qui passent une option `-Z`
+  (`check-sans-c.sh`, le fuzz) reçoivent `RUSTC_BOOTSTRAP=1` sur leur seule
+  commande ; jamais un nightly.
 - **Pas une ligne de C** (C4), **jamais une autre pile QUIC** (C15) : les deux
   sont vérifiés sur le graphe résolu par `check-sans-c.sh` et `check-pile.sh`.
 - **L'ABI est un contrat** (C12) : un ajout est libre et s'inscrit dans

@@ -394,8 +394,10 @@ jobs:
   # ── Smoke-fuzz borné (C3) ─────────────────────────────────────────────────
   #
   # UN DÉTECTEUR DE RÉGRESSION, PAS UNE CAMPAGNE. Aucun nightly à installer :
-  # ce dépôt est déjà sur celui d'Air (C16), et `rust-toolchain.toml` s'applique
-  # aussi à `fuzz/` — rustup remonte l'arborescence.
+  # `rust-toolchain.toml` (Rust 1.100.1, celle d'Air — C16) s'applique aussi à
+  # `fuzz/` — rustup remonte l'arborescence —, et les options `-Z` de
+  # `cargo-fuzz` lui sont ouvertes par `RUSTC_BOOTSTRAP=1`, que
+  # `scripts/check-fuzz.sh` pose sur `cargo fuzz run` (ADR-207 d'Air, D6).
   fuzz:
     name: smoke-fuzz (C3)
     runs-on: ubuntu-latest

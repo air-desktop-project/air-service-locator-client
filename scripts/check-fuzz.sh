@@ -174,7 +174,12 @@ while read -r cible graines_de_la_cible; do
     # et la boucle s'arrêterait après la première cible — en rendant un OK, parce
     # qu'aucune des suivantes n'aurait échoué. Un gate qui n'examine qu'une cible
     # sur deux et se déclare vert est exactement ce qu'on cherche à éviter.
-    if ! cargo fuzz run "$cible" \
+    #
+    # `RUSTC_BOOTSTRAP=1` SUR CETTE COMMANDE SEULEMENT : `cargo fuzz run` passe
+    # `-Z sanitizer=address` et d'autres options instables, que la stable épinglée
+    # par `rust-toolchain.toml` (1.100.1, celle d'Air) n'accepte que sous cette
+    # variable (ADR-207 d'Air, D6). Pas de nightly : ce serait un second LLVM.
+    if ! RUSTC_BOOTSTRAP=1 cargo fuzz run "$cible" \
         --target "$CIBLE_DE_COMPILATION" \
         "corpus/$cible" "seeds/$graines_de_la_cible" \
         -- -max_total_time="$secondes" < /dev/null; then

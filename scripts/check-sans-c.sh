@@ -47,8 +47,11 @@
 #
 # On lit donc `cargo build --unit-graph`, qui rend exactement ce que cargo
 # COMPILERA : les fonctionnalités actives, la plateforme hôte, et rien d'autre.
-# C'est une option `-Z`, donc nightly — et la toolchain de ce dépôt en est une,
-# épinglée sur celle d'Air.
+# C'est une option `-Z`, donc instable. La toolchain de ce dépôt est une STABLE
+# (1.100.1, celle d'Air — ADR-207) : l'option lui est ouverte par
+# `RUSTC_BOOTSTRAP=1`, posé sur CETTE commande et nulle part ailleurs. Le reste du
+# script — et la compilation qui produit les artefacts examinés au critère 3 —
+# tourne sans lui, sur le compilateur stable tel qu'il est livré.
 #
 # # TROIS CONTRÔLES, ET LE TROISIÈME EST LE SEUL QUI REGARDE LA RÉALITÉ
 #
@@ -69,7 +72,7 @@
 #     les objets de la compilation incrémentale de RUSTC.
 #   - La version suivante ne cherchait plus que sous `target/*/build/*/out/`, au
 #     motif que ce chemin n'appartenait qu'aux scripts de construction. **Le cargo
-#     du `nightly-2026-08-15` y range aussi des artefacts de rustc** : le
+#     du `nightly-2026-08-15` y rangeait aussi des artefacts de rustc** : le
 #     2026-10-09, le gate a accusé `libasl_client_ffi.a`, qui est la cible
 #     `staticlib` de la crate, dans une crate SANS `build.rs`.
 #
@@ -135,10 +138,14 @@ print(len({paquet["name"] for paquet in donnees["packages"]}))
 ')
 
 # Le CONSTRUIT. C est lui qui decide.
-if ! unites=$(cargo build --workspace --locked --unit-graph -Z unstable-options 2>/dev/null); then
+#
+# `RUSTC_BOOTSTRAP=1` ICI SEULEMENT : c'est la seule commande du script qui passe
+# une option instable (voir l'en-tête). Préfixé à la commande, il ne s'étend pas
+# au `cargo build` du critère 3.
+if ! unites=$(RUSTC_BOOTSTRAP=1 cargo build --workspace --locked --unit-graph -Z unstable-options 2>/dev/null); then
     echo "ÉCHEC : \`cargo build --unit-graph\` n'a pas répondu."
-    echo "        Cette option est une option \`-Z\` : elle EXIGE la toolchain nightly"
-    echo "        épinglée par \`rust-toolchain.toml\`."
+    echo "        Cette option est une option \`-Z\` : sur la stable épinglée par"
+    echo "        \`rust-toolchain.toml\`, elle exige \`RUSTC_BOOTSTRAP=1\` (ADR-207 d'Air)."
     exit 1
 fi
 
