@@ -152,14 +152,20 @@ asl-echo = { git = "https://github.com/air-desktop-project/air-service-locator-s
 # § 8.1 franchie par le bourrage d'un `Initial`, et panique d'une fermeture à
 # code d'alerte TLS quand il restait quatre octets. Rien d'autre n'a changé. Ce
 # commit est un rétroportage HORS de `main` d'AMS ; le tag le garde atteignable.
-ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
-ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
-ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
-ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
-ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
-ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
-ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
-ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
+#
+# **Puis relevé le même jour sur `504e1202b`** (tag signé
+# `asl-quic-fix-6f0ea51b6.2`), après la revue de sécurité : le client tenait mal
+# § 14.1 — il acquittait l'`Initial` du serveur dans un datagramme de 43 octets,
+# alors qu'un client bourre TOUT datagramme portant un `Initial`. Désormais
+# bourré, et aucun `Initial` client sous 1200 octets de place.
+ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
+ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
+ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
+ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
+ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
+ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
+ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
+ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
 
 # `socket2` POUR UNE OPTION DE SOCKET, ET UNE SEULE : `IPV6_MULTICAST_IF`,
 # que la bibliothèque standard et tokio n'exposent pas. Le `M-SEARCH` IPv6
