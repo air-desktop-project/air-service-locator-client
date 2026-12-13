@@ -60,7 +60,7 @@ members = [
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.34.1"
+version = "0.34.2"
 edition = "2024"
 # PAS DE `rust-version`, ET C'EST DÉLIBÉRÉ.
 #
@@ -79,11 +79,11 @@ repository = "https://github.com/air-desktop-project/air-service-locator-client"
 # Les arêtes INTERNES : chacune a au moins un consommateur dans le workspace.
 # `asl-guardian`, un binaire que rien n'importe, n'y figure donc pas — Cargo 1.100
 # le signalait (`cargo::unused_workspace_dependencies`), et il avait raison.
-asl-adresses = { path = "crates/asl-adresses", version = "0.34.1" }
-asl-client = { path = "crates/asl-client", version = "0.34.1" }
-asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.34.1" }
-asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.34.1" }
-asl-upnp = { path = "crates/asl-upnp", version = "0.34.1" }
+asl-adresses = { path = "crates/asl-adresses", version = "0.34.2" }
+asl-client = { path = "crates/asl-client", version = "0.34.2" }
+asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.34.2" }
+asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.34.2" }
+asl-upnp = { path = "crates/asl-upnp", version = "0.34.2" }
 
 # La grammaire, tirée du dépôt qui porte les spécifications.
 #
@@ -145,14 +145,21 @@ asl-echo = { git = "https://github.com/air-desktop-project/air-service-locator-s
 #
 # Épinglées sur un COMMIT, jamais sur une branche : une branche qui avance
 # changerait le code compilé ici sans qu'une ligne de ce dépôt ait bougé.
-ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "6f0ea51b6" }
-ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "6f0ea51b6" }
-ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "6f0ea51b6" }
-ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "6f0ea51b6" }
-ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "6f0ea51b6" }
-ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "6f0ea51b6" }
-ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "6f0ea51b6" }
-ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "6f0ea51b6" }
+#
+# **Épinglage relevé le 2026-12-13 sur `cd9b51d76`** (tag signé
+# `asl-quic-fix-6f0ea51b6.1` d'`air-mail-server`) : `6f0ea51b6` plus UN commit,
+# le correctif de sécurité d'`ams-quic-tls` — borne d'amplification de RFC 9000
+# § 8.1 franchie par le bourrage d'un `Initial`, et panique d'une fermeture à
+# code d'alerte TLS quand il restait quatre octets. Rien d'autre n'a changé. Ce
+# commit est un rétroportage HORS de `main` d'AMS ; le tag le garde atteignable.
+ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
+ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
+ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
+ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
+ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
+ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
+ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
+ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "cd9b51d76" }
 
 # `socket2` POUR UNE OPTION DE SOCKET, ET UNE SEULE : `IPV6_MULTICAST_IF`,
 # que la bibliothèque standard et tokio n'exposent pas. Le `M-SEARCH` IPv6
