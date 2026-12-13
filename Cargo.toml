@@ -60,7 +60,7 @@ members = [
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.34.2"
+version = "0.34.3"
 edition = "2024"
 # PAS DE `rust-version`, ET C'EST DÉLIBÉRÉ.
 #
@@ -79,11 +79,11 @@ repository = "https://github.com/air-desktop-project/air-service-locator-client"
 # Les arêtes INTERNES : chacune a au moins un consommateur dans le workspace.
 # `asl-guardian`, un binaire que rien n'importe, n'y figure donc pas — Cargo 1.100
 # le signalait (`cargo::unused_workspace_dependencies`), et il avait raison.
-asl-adresses = { path = "crates/asl-adresses", version = "0.34.2" }
-asl-client = { path = "crates/asl-client", version = "0.34.2" }
-asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.34.2" }
-asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.34.2" }
-asl-upnp = { path = "crates/asl-upnp", version = "0.34.2" }
+asl-adresses = { path = "crates/asl-adresses", version = "0.34.3" }
+asl-client = { path = "crates/asl-client", version = "0.34.3" }
+asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.34.3" }
+asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.34.3" }
+asl-upnp = { path = "crates/asl-upnp", version = "0.34.3" }
 
 # La grammaire, tirée du dépôt qui porte les spécifications.
 #
@@ -158,14 +158,22 @@ asl-echo = { git = "https://github.com/air-desktop-project/air-service-locator-s
 # § 14.1 — il acquittait l'`Initial` du serveur dans un datagramme de 43 octets,
 # alors qu'un client bourre TOUT datagramme portant un `Initial`. Désormais
 # bourré, et aucun `Initial` client sous 1200 octets de place.
-ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
-ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
-ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
-ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
-ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
-ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
-ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
-ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "504e1202b" }
+#
+# **Puis relevé sur `094bb3e1c`** (tag signé `asl-quic-fix-6f0ea51b6.3`), après
+# la revue de sécurité du 2026-12-13 : un client qui devait un `ACK` `Initial`
+# sous une fenêtre de congestion de moins de 1200 octets ne l'émettait pas, et
+# `deadline` rendait `maintenant` sans fin jusqu'au sondage — une attente
+# active. Ce qui ne sollicite pas passe désormais outre la fenêtre (RFC 9002
+# § 7), et `deadline` ignore l'échéance d'un acquittement qu'on vient d'échouer
+# à émettre. Le même correctif est sur `main` d'AMS en 0.2.74.
+ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "094bb3e1c" }
+ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "094bb3e1c" }
+ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "094bb3e1c" }
+ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "094bb3e1c" }
+ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "094bb3e1c" }
+ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "094bb3e1c" }
+ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "094bb3e1c" }
+ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "094bb3e1c" }
 
 # `socket2` POUR UNE OPTION DE SOCKET, ET UNE SEULE : `IPV6_MULTICAST_IF`,
 # que la bibliothèque standard et tokio n'exposent pas. Le `M-SEARCH` IPv6
