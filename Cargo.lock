@@ -40,7 +40,7 @@ dependencies = [
 [[package]]
 name = "ams-dane"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 dependencies = [
  "sha2",
 ]
@@ -48,12 +48,12 @@ dependencies = [
 [[package]]
 name = "ams-field-codec"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 
 [[package]]
 name = "ams-h3"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 dependencies = [
  "ams-proto-h3",
  "ams-proto-http",
@@ -64,7 +64,7 @@ dependencies = [
 [[package]]
 name = "ams-proto-h3"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 dependencies = [
  "ams-field-codec",
  "ams-proto-http",
@@ -74,17 +74,17 @@ dependencies = [
 [[package]]
 name = "ams-proto-http"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 
 [[package]]
 name = "ams-proto-quic"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 
 [[package]]
 name = "ams-quic"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 dependencies = [
  "ams-proto-quic",
  "ams-quic-crypto",
@@ -93,7 +93,7 @@ dependencies = [
 [[package]]
 name = "ams-quic-client"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 dependencies = [
  "ams-proto-h3",
  "ams-proto-quic",
@@ -108,7 +108,7 @@ dependencies = [
 [[package]]
 name = "ams-quic-crypto"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -122,7 +122,7 @@ dependencies = [
 [[package]]
 name = "ams-quic-tls"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 dependencies = [
  "ams-proto-quic",
  "ams-quic",
@@ -134,7 +134,7 @@ dependencies = [
 [[package]]
 name = "ams-tls"
 version = "0.1.0"
-source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=6f0ea51b6#6f0ea51b6920c114ec6bd3c182106662296ef9e8"
+source = "git+https://github.com/air-desktop-project/air-mail-server.git?rev=504e1202b#504e1202b212d0ecfe549493ecb021b45e545cb8"
 dependencies = [
  "ams-dane",
  "ams-quic-crypto",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "asl-adresses"
-version = "0.34.1"
+version = "0.34.2"
 dependencies = [
  "libc",
 ]
@@ -175,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "asl-cli"
-version = "0.34.1"
+version = "0.34.2"
 dependencies = [
  "ams-h3",
  "ams-proto-http",
@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "asl-client"
-version = "0.34.1"
+version = "0.34.2"
 dependencies = [
  "asl-api",
  "asl-cle",
@@ -210,7 +210,7 @@ dependencies = [
 
 [[package]]
 name = "asl-client-android"
-version = "0.34.1"
+version = "0.34.2"
 dependencies = [
  "asl-client-ffi",
  "jni",
@@ -218,7 +218,7 @@ dependencies = [
 
 [[package]]
 name = "asl-client-ffi"
-version = "0.34.1"
+version = "0.34.2"
 dependencies = [
  "ams-h3",
  "ams-proto-http",
@@ -238,7 +238,7 @@ dependencies = [
 
 [[package]]
 name = "asl-client-tokio"
-version = "0.34.1"
+version = "0.34.2"
 dependencies = [
  "ams-h3",
  "ams-proto-h3",
@@ -269,7 +269,7 @@ dependencies = [
 
 [[package]]
 name = "asl-guardian"
-version = "0.34.1"
+version = "0.34.2"
 dependencies = [
  "asl-adresses",
 ]
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "asl-upnp"
-version = "0.34.1"
+version = "0.34.2"
 
 [[package]]
 name = "autocfg"
