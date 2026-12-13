@@ -173,15 +173,24 @@ asl-echo = { git = "https://github.com/air-desktop-project/air-service-locator-s
 # datagramme (RFC 9000 § 12.2 exige de lire les suivants), et le client jetait
 # ses clés `Initial` au premier `Handshake` REÇU au lieu du premier ÉMIS
 # (RFC 9001 § 4.9.1) : il ignorait alors chaque sondage `[Initial, Handshake]`
-# du serveur. Le même correctif est sur `main` d'AMS en 0.2.75.
-ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "4341e1ac6" }
-ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "4341e1ac6" }
-ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "4341e1ac6" }
-ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "4341e1ac6" }
-ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "4341e1ac6" }
-ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "4341e1ac6" }
-ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "4341e1ac6" }
-ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "4341e1ac6" }
+# du serveur. Le même correctif est dans la PR AMS #11 (0.2.75), pas encore
+# fusionnée.
+#
+# **Puis relevé sur `a105f1306`** (tag signé `asl-quic-fix-6f0ea51b6.5`), après
+# une seconde revue : la congestion comptait le datagramme entier alors que
+# l'acquittement ne rend que ce que chaque paquet a enregistré, si bien que le
+# bourrage restait en vol à jamais (M1) ; les échecs d'authentification
+# n'étaient pas bornés (RFC 9001 § 6.6, M2) ; un paquet à un autre identifiant
+# de destination n'arrêtait pas le parcours (RFC 9000 § 12.2, m1). Même
+# correctif dans la PR AMS #11.
+ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
+ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
+ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
+ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
+ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
+ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
+ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
+ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
 
 # `socket2` POUR UNE OPTION DE SOCKET, ET UNE SEULE : `IPV6_MULTICAST_IF`,
 # que la bibliothèque standard et tokio n'exposent pas. Le `M-SEARCH` IPv6
