@@ -39,7 +39,6 @@
 use std::collections::VecDeque;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use ams_proto_quic::{ConnectionId, StreamId};
 use ams_quic_tls::Connection as ConnexionQuic;
@@ -237,16 +236,26 @@ fn pour_la_socket(socket_v6: bool, cible: SocketAddr) -> SocketAddr {
 /// changera. Ce qu'on annonce est ce qu'on accepte de tenir sans rien recevoir.
 pub const INACTIVITE_US: u64 = 60 * 1_000_000;
 
-/// L'horloge, en microsecondes depuis l'époque.
+/// L'horloge de la pile QUIC, en microsecondes.
 ///
-/// **MONOTONE, ELLE NE L'EST PAS**, et la pile empruntée n'en demande pas : elle
-/// compare des instants entre eux sur une même connexion, et un saut d'horloge
-/// coûte au pire une retransmission.
+/// # MONOTONE, ET NON L'HEURE MURALE
+///
+/// **CE COMMENTAIRE DISAIT L'INVERSE** — que la pile n'en demandait pas, et
+/// qu'un saut d'horloge coûtait au pire une retransmission. C'était faux (revue
+/// de sécurité AMS du 2026-12-14, m2, et sa contre-revue, M-B) : la pile compte
+/// en différences d'instants ses délais de retransmission, d'inactivité et ses
+/// périodes de récupération de la congestion. Un recul de l'heure murale (NTP,
+/// réglage à la main) ouvrait une période de récupération « dans le futur », qui
+/// faisait ignorer les pertes suivantes, et reculait l'échéance d'inactivité.
+/// On compte donc depuis un `Instant` pris au premier appel, une fois pour tout
+/// le processus.
+///
+/// `u64::MAX` si le décompte ne tient pas en 64 bits — plus de cinq cent mille
+/// ans de fonctionnement : le délai sature, il ne repart pas de zéro.
 fn maintenant() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|ecoule| u64::try_from(ecoule.as_micros()).unwrap_or(u64::MAX))
-        .unwrap_or(0)
+    static ORIGINE: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let origine = *ORIGINE.get_or_init(std::time::Instant::now);
+    u64::try_from(origine.elapsed().as_micros()).unwrap_or(u64::MAX)
 }
 
 /// Une connexion vivante à un annuaire.

@@ -60,7 +60,7 @@ members = [
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.34.4"
+version = "0.34.5"
 edition = "2024"
 # PAS DE `rust-version`, ET C'EST DÉLIBÉRÉ.
 #
@@ -79,11 +79,11 @@ repository = "https://github.com/air-desktop-project/air-service-locator-client"
 # Les arêtes INTERNES : chacune a au moins un consommateur dans le workspace.
 # `asl-guardian`, un binaire que rien n'importe, n'y figure donc pas — Cargo 1.100
 # le signalait (`cargo::unused_workspace_dependencies`), et il avait raison.
-asl-adresses = { path = "crates/asl-adresses", version = "0.34.4" }
-asl-client = { path = "crates/asl-client", version = "0.34.4" }
-asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.34.4" }
-asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.34.4" }
-asl-upnp = { path = "crates/asl-upnp", version = "0.34.4" }
+asl-adresses = { path = "crates/asl-adresses", version = "0.34.5" }
+asl-client = { path = "crates/asl-client", version = "0.34.5" }
+asl-client-tokio = { path = "crates/asl-client-tokio", version = "0.34.5" }
+asl-client-ffi = { path = "crates/asl-client-ffi", version = "0.34.5" }
+asl-upnp = { path = "crates/asl-upnp", version = "0.34.5" }
 
 # La grammaire, tirée du dépôt qui porte les spécifications.
 #
@@ -189,14 +189,29 @@ asl-echo = { git = "https://github.com/air-desktop-project/air-service-locator-s
 # ce qui faisait croître la fenêtre en démarrage lent — bourrage compris depuis
 # M1 ; ils sont désormais retirés du vol sans toucher à la fenêtre (RFC 9002
 # § 6.4, § A.11). Même correctif dans la PR AMS #11, à fusionner avant celle-ci.
-ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
-ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
-ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
-ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
-ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
-ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
-ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
-ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
+#
+# **Puis relevé sur `373319423`** (tag signé `asl-quic-fix-6f0ea51b6.10`), après
+# la revue de sécurité du 2026-12-14, ses passes et ses contre-revues : la
+# fenêtre de congestion ne baissait qu'une fois par connexion (RFC 9002
+# § 7.3.2), puis ne croissait plus en évitement au-delà de 1,44 Mo ; le client
+# n'armait aucun sondage quand le serveur, à sa borne d'amplification, ne
+# pouvait plus parler (§ 6.2.2.1) ; un `ACK` d'un numéro jamais émis est
+# désormais refusé (RFC 9000 § 13.1) ; le sondage `Initial` du serveur ne part
+# plus qu'en `Initial` ; le délai d'inactivité ne suit plus le recul des
+# sondages — une connexion dont le pair s'était tu, des données en vol, ne
+# mourait jamais (RFC 9000 § 10.1) ; au plafond des sondages, une échéance
+# passée ne réveillait plus qu'à vide. Les tags `.7` (`a36afebd6`), `.8`
+# (`6496e3b0e`) et `.9` (`150d40a5e`) ne portaient que les premières passes.
+# Même correctif dans la PR AMS #12, à fusionner avant celle-ci. La pile exige
+# une horloge MONOTONE : voir `maintenant` dans `asl-client-tokio`.
+ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "373319423" }
+ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "373319423" }
+ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "373319423" }
+ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "373319423" }
+ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "373319423" }
+ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "373319423" }
+ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "373319423" }
+ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "373319423" }
 
 # `socket2` POUR UNE OPTION DE SOCKET, ET UNE SEULE : `IPV6_MULTICAST_IF`,
 # que la bibliothèque standard et tokio n'exposent pas. Le `M-SEARCH` IPv6
