@@ -183,14 +183,20 @@ asl-echo = { git = "https://github.com/air-desktop-project/air-service-locator-s
 # n'étaient pas bornés (RFC 9001 § 6.6, M2) ; un paquet à un autre identifiant
 # de destination n'arrêtait pas le parcours (RFC 9000 § 12.2, m1). Même
 # correctif dans la PR AMS #11.
-ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
-ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
-ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
-ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
-ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
-ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
-ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
-ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "a105f1306" }
+#
+# **Puis relevé sur `e457c8bc8`** (tag signé `asl-quic-fix-6f0ea51b6.6`), après
+# une contre-revue : jeter l'espace `Initial` « acquittait » ses octets en vol,
+# ce qui faisait croître la fenêtre en démarrage lent — bourrage compris depuis
+# M1 ; ils sont désormais retirés du vol sans toucher à la fenêtre (RFC 9002
+# § 6.4, § A.11). Même correctif dans la PR AMS #11, à fusionner avant celle-ci.
+ams-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
+ams-proto-http = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
+ams-quic-client = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
+ams-proto-h3 = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
+ams-proto-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
+ams-quic = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
+ams-quic-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
+ams-tls = { git = "https://github.com/air-desktop-project/air-mail-server.git", rev = "e457c8bc8" }
 
 # `socket2` POUR UNE OPTION DE SOCKET, ET UNE SEULE : `IPV6_MULTICAST_IF`,
 # que la bibliothèque standard et tokio n'exposent pas. Le `M-SEARCH` IPv6
